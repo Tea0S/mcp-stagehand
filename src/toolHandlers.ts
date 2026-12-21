@@ -22,8 +22,15 @@ import {
   challengesImportHandler,
   challengesPostFinishHandler,
   dicePresetsLiveHandler,
+  dicePresetsPostHandler,
   iftttPendingCancelHandler,
   iftttPendingListHandler,
+  claimsAssignHandler,
+  claimsUpsertHandler,
+  claimsPoolSettingsHandler,
+  claimsPostHandler,
+  claimsPurgeHandler,
+  claimsReleaseHandler,
   listClaimsHandler,
   lookupClaimHandler,
   museClaimsHandler,
@@ -89,7 +96,10 @@ import {
   miaHiatusSurfaceHandler,
 } from "./tools/miaHiatus.js";
 import { rolesPostPanelHandler, rolesSyncHandler } from "./tools/roles.js";
-import { setupRequirementsHandler } from "./tools/setupRequirements.js";
+import {
+  capabilityCatalogHandler,
+  setupRequirementsHandler,
+} from "./tools/setupRequirements.js";
 import { listGuildsHandler } from "./tools/guilds.js";
 import {
   getSurfaceHandler,
@@ -153,6 +163,7 @@ type Handler = (args: unknown, client: StagehandClient) => Promise<ToolResult>;
 export const toolHandlers: Record<string, Handler> = {
   stagehand_auth_check: authCheckHandler,
   stagehand_setup_requirements: setupRequirementsHandler,
+  stagehand_capability_catalog: capabilityCatalogHandler,
   stagehand_list_guilds: listGuildsHandler,
   stagehand_get_surface: getSurfaceHandler,
   stagehand_list_channels: listChannelsHandler,
@@ -213,11 +224,18 @@ export const toolHandlers: Record<string, Handler> = {
   stagehand_ifttt_pending_cancel: iftttPendingCancelHandler,
 
   stagehand_dice_presets_live: dicePresetsLiveHandler,
+  stagehand_dice_presets_post: dicePresetsPostHandler,
   stagehand_calendar_live: calendarLiveHandler,
   stagehand_reputation_live: reputationLiveHandler,
   stagehand_list_claims: listClaimsHandler,
   stagehand_lookup_claim: lookupClaimHandler,
   stagehand_muse_claims: museClaimsHandler,
+  stagehand_claims_assign: claimsAssignHandler,
+  stagehand_claims_upsert: claimsUpsertHandler,
+  stagehand_claims_release: claimsReleaseHandler,
+  stagehand_claims_purge: claimsPurgeHandler,
+  stagehand_claims_post: claimsPostHandler,
+  stagehand_claims_pool_settings: claimsPoolSettingsHandler,
 
   stagehand_birthdays_list: birthdaysListHandler,
   stagehand_birthday_create: birthdayCreateHandler,

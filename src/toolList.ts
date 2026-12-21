@@ -20,6 +20,7 @@ function annotateTools(tools: Tool[]): Tool[] {
       name.startsWith("stagehand_list_") ||
       name === "stagehand_auth_check" ||
       name === "stagehand_setup_requirements" ||
+      name === "stagehand_capability_catalog" ||
       name === "stagehand_get_surface" ||
       name === "stagehand_flow_node_catalog" ||
       name === "stagehand_lore_validate_layout" ||
@@ -58,7 +59,11 @@ function annotateTools(tools: Tool[]): Tool[] {
       ...tool,
       annotations: {
         title,
-        openWorldHint: !["stagehand_setup_requirements", "stagehand_flow_node_catalog"].includes(name),
+        openWorldHint: ![
+          "stagehand_setup_requirements",
+          "stagehand_capability_catalog",
+          "stagehand_flow_node_catalog",
+        ].includes(name),
         ...(isRead
           ? { readOnlyHint: true, destructiveHint: false }
           : isDestructive
@@ -99,7 +104,7 @@ const _rawToolList: Tool[] = [
   {
     name: "stagehand_setup_requirements",
     description:
-      "BEFORE writing StageHand config for a vague user request: returns required Discord ids, assets to ask for, and which tools to use. Resolve the server with stagehand_list_guilds when the user gives a display name. Ask for missing channel/role ids or images only after listing — never invent snowflakes. For live Discord channel/role/message changes use stagehand_discord_* (check stagehand_discord_bot_capabilities first).",
+      "BEFORE writing StageHand config for a vague user request: returns required Discord ids, assets to ask for, and which tools to use (live control-plane catalog with local fallback). Resolve the server with stagehand_list_guilds when the user gives a display name. Ask for missing channel/role ids or images only after listing — never invent snowflakes. For live Discord channel/role/message changes use stagehand_discord_* (check stagehand_discord_bot_capabilities first).",
     inputSchema: {
       type: "object",
       properties: {
@@ -110,6 +115,20 @@ const _rawToolList: Tool[] = [
         },
       },
       required: ["feature"],
+    },
+  },
+  {
+    name: "stagehand_capability_catalog",
+    description:
+      "List StageHand features/modules plus the StageHand 2.0 engines map (write paths, required ids, tips). Call before inventing workflows. Optional feature filter. Prefer this over guessing; node types still come from stagehand_flow_node_catalog. Reuse existing guild config.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        feature: {
+          type: "string",
+          description: "Optional feature id (e.g. flows, claims, trackers)",
+        },
+      },
     },
   },
   {
@@ -133,7 +152,7 @@ const _rawToolList: Tool[] = [
   {
     name: "stagehand_get_surface",
     description:
-      "Read StageHand guild surface under config (indexes, lore, forms, dice, roles, tickets, flows, etc.). Always read before large guild_update merges. For \"which forums lack an index\" prefer stagehand_list_indexes.",
+      "Read StageHand guild surface under config (indexes, lore, forms, dice, roles, tickets, flows, etc.). Always read before creating or merging config — reuse existing dice presets, indexes, panels, and flows. For \"which forums lack an index\" prefer stagehand_list_indexes.",
     inputSchema: { type: "object", properties: { ...guildIdProp } },
   },
   {
@@ -156,7 +175,7 @@ const _rawToolList: Tool[] = [
   {
     name: "stagehand_guild_update",
     description:
-      "Write one StageHand guild config section via POST /config/guild-update (roles, dice, tickets, sceneSetup, infoDisplay, threadKeepForums, botCustomization, verification, ifttt, customCommands, calendarSetup, ticker, checklists, quests, reputation, challenges, serverLogging, dashboardAccess, dicePresets, diceSets, dicePostAutomation). Read surface first; set merge_from_surface true for safe merges. Prefer dedicated flow/form/mailbox/index/lore tools when available. Ask user for any missing channel/role ids or images.",
+      "Write one StageHand guild config section via POST /config/guild-update (roles, dice, tickets, sceneSetup, infoDisplay, threadKeepForums, botCustomization, verification, ifttt, customCommands, calendarSetup, ticker, checklists, quests, reputation, challenges, serverLogging, dashboardAccess, dicePresets, diceSets, dicePostAutomation). Read surface first and reuse existing rows; set merge_from_surface true for safe merges. For dicePresets, do not create a hyper-specific one-off when a matching guild/character-sheet preset already exists. Prefer dedicated flow/form/mailbox/index/lore tools when available. Ask user for any missing channel/role ids or images.",
     inputSchema: {
       type: "object",
       properties: {
@@ -260,7 +279,7 @@ const _rawToolList: Tool[] = [
   {
     name: "stagehand_lore_panel_upsert",
     description:
-      "Create/update lore panel. First Discord publish may still need /lore panel once. Ask for banner image if user wants art.",
+      "Create/update lore panel by display name (panel_data.name). First Discord publish may still need /lore panel once. Flow copies use Flow Builder action lore_panel_post. Ask for banner image if user wants art. Never ask users for panel ids — use _key from surface or generate one.",
     inputSchema: {
       type: "object",
       properties: { ...guildIdProp, ...actorIdProp, panel_data: { type: "object" } },
@@ -318,7 +337,8 @@ const _rawToolList: Tool[] = [
   },
   {
     name: "stagehand_flow_upsert",
-    description: "Create/update a Flow Builder flow. Use node catalog first.",
+    description:
+      "Create/update a Flow Builder flow. Use node catalog first. For welcome/accept: custom_slash_command + slash_options → roles → lore_panel_post (resolve panel by name from surface).",
     inputSchema: {
       type: "object",
       properties: { ...guildIdProp, ...actorIdProp, flow: { type: "object" } },
@@ -336,7 +356,8 @@ const _rawToolList: Tool[] = [
   },
   {
     name: "stagehand_flow_node_catalog",
-    description: "List Flow Builder node types before designing a flow.",
+    description:
+      "List Flow Builder node types before designing a flow (live from StageHand; local fallback if bot/CP is down). Includes lore_panel_post, lore_carousel_post, slash_options, value_equals, member_has_role.",
     inputSchema: {
       type: "object",
       properties: {
@@ -516,8 +537,31 @@ const _rawToolList: Tool[] = [
   },
   {
     name: "stagehand_dice_presets_live",
-    description: "Live dice presets from the StageHand bot for the guild.",
+    description:
+      "Live dice presets from the StageHand bot. Call this (and stagehand_get_surface) before creating or posting dice presets. Reuse a matching guild preset — character sheets / muse cards copy these — instead of minting a one-off. Button formats: embed|medium|simple|custom — for custom layouts use stagehand_dice action=result_embed.",
     inputSchema: { type: "object", properties: { ...guildIdProp } },
+  },
+  {
+    name: "stagehand_dice_presets_post",
+    description:
+      "Post an existing saved dice preset to a Discord channel or thread. Read live/surface presets first and reuse a match. Ask for channel_id (use stagehand_list_channels) and preset_name. Create a new preset only if the user asked for one and nothing existing fits.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...guildIdProp,
+        ...actorIdProp,
+        preset_name: { type: "string", description: "Saved dice preset name/key" },
+        channel_id: {
+          type: "string",
+          description: "Text channel or thread snowflake to post buttons in",
+        },
+        dice_set: {
+          type: "string",
+          description: "Optional dice set override (defaults to the preset's dice_set)",
+        },
+      },
+      required: ["preset_name", "channel_id"],
+    },
   },
   {
     name: "stagehand_calendar_live",
@@ -535,7 +579,7 @@ const _rawToolList: Tool[] = [
   {
     name: "stagehand_list_claims",
     description:
-      "List Flow Builder claim pools for a guild (phone, locker, badge, …) and the saved claims. Optional pool filter. Use when the user asks about pools/claims on a server.",
+      "List Flow Builder claim pools for a guild (phone, locker, badge, social, …) with claimCount, pool settings (single vs multiple), and claim rows (claimId, subject, value, label). Optional pool filter.",
     inputSchema: {
       type: "object",
       properties: {
@@ -554,7 +598,7 @@ const _rawToolList: Tool[] = [
   {
     name: "stagehand_lookup_claim",
     description:
-      "Look up one claim in a pool by muse name, label, or value fragment (e.g. pool=phone, query=Luné).",
+      "Look up one claim in a pool by muse name, label, or value fragment (e.g. pool=phone, query=Luné). Returns claimId when present.",
     inputSchema: {
       type: "object",
       properties: {
@@ -571,7 +615,7 @@ const _rawToolList: Tool[] = [
   {
     name: "stagehand_muse_claims",
     description:
-      "List all claim-pool values held by one muse id (optional comma-separated pools filter).",
+      "List claim-pool values held by one muse id (optional comma-separated pools filter). Multi-claim pools return the first claim per pool for this helper.",
     inputSchema: {
       type: "object",
       properties: {
@@ -583,6 +627,129 @@ const _rawToolList: Tool[] = [
         },
       },
       required: ["muse_id"],
+    },
+  },
+  {
+    name: "stagehand_claims_assign",
+    description:
+      "Assign a claim value to a muse/subject in a pool (does not overwrite an existing single claim — use stagehand_claims_upsert for backfill). Honors pool settings. Returns state (new|kept|taken|full) and claimId.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...guildIdProp,
+        pool: { type: "string" },
+        subject: { type: "string", description: "Muse id or id:<museId>" },
+        value: { type: "string" },
+        label: { type: "string" },
+        owner_id: { type: "string" },
+        fields: {
+          type: "object",
+          description: "Extra claim columns as string map, e.g. { Visibility: Public }",
+        },
+      },
+      required: ["pool", "subject", "value"],
+    },
+  },
+  {
+    name: "stagehand_claims_upsert",
+    description:
+      "Create or update claims for backfill. Prefer claims[] batches of ≤25 (server rejects larger). Unlike assign, updates an existing single-pool claim in place. Enforces ~2s between upsert calls; directories refresh once per changed pool with a pause. States: new|updated|kept|taken|full|forbidden.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...guildIdProp,
+        claims: {
+          type: "array",
+          description: "Batch of claim rows (max 25). Prefer this for backfill.",
+          items: {
+            type: "object",
+            properties: {
+              pool: { type: "string" },
+              subject: { type: "string" },
+              value: { type: "string" },
+              label: { type: "string" },
+              owner_id: { type: "string" },
+              claim_id: { type: "string" },
+              fields: { type: "object" },
+            },
+            required: ["pool", "subject", "value"],
+          },
+        },
+        pool: { type: "string", description: "Single-claim shorthand when claims[] omitted" },
+        subject: { type: "string" },
+        value: { type: "string" },
+        label: { type: "string" },
+        owner_id: { type: "string" },
+        claim_id: { type: "string" },
+        fields: { type: "object" },
+        refresh_directories: {
+          type: "boolean",
+          description: "Refresh living directories after changes (default true)",
+        },
+      },
+    },
+  },
+  {
+    name: "stagehand_claims_release",
+    description:
+      "Release a claim. For multi-claim pools pass value and/or claim_id (subject alone is ambiguous).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...guildIdProp,
+        pool: { type: "string" },
+        subject: { type: "string" },
+        value: { type: "string" },
+        claim_id: { type: "string" },
+      },
+      required: ["pool"],
+    },
+  },
+  {
+    name: "stagehand_claims_purge",
+    description:
+      "Preview or release claims whose owners left the server (same as /ifttt purge-claims). confirm=false dry-run; confirm=true releases.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...guildIdProp,
+        pool: { type: "string" },
+        confirm: { type: "boolean" },
+      },
+    },
+  },
+  {
+    name: "stagehand_claims_post",
+    description:
+      "Preview or post saved claims into linked muse threads (same as /ifttt post-claims). confirm=false dry-run.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...guildIdProp,
+        pool: { type: "string" },
+        message: {
+          type: "string",
+          description: "Template with {claim_value} / {claim_label}",
+        },
+        confirm: { type: "boolean" },
+      },
+    },
+  },
+  {
+    name: "stagehand_claims_pool_settings",
+    description:
+      "Get or patch Claims V2 pool settings (claimsPerSubject single|multiple, maxClaimsPerSubject, uniqueValues, caseSensitiveValues, subjectType, allowClaimEditing, allowClaimRelease). Omit settings to GET; pass settings object to PATCH. Configure before building multi-claim social flows.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...guildIdProp,
+        pool: { type: "string" },
+        settings: {
+          type: "object",
+          description: "When present, PATCH these settings onto the pool",
+        },
+      },
+      required: ["pool"],
     },
   },
   {
@@ -723,7 +890,8 @@ const _rawToolList: Tool[] = [
   },
   {
     name: "stagehand_lore_carousel_upsert",
-    description: "Create/update a lore carousel.",
+    description:
+      "Create/update a lore carousel. Optional accessory_buttons (url/snippet/carousel/dice/flow/form/scene) like lore panels. Flow copies use action lore_carousel_post with track_post true. Resolve by title — never ask users for carousel ids.",
     inputSchema: {
       type: "object",
       properties: { ...guildIdProp, ...actorIdProp, carousel_data: { type: "object" } },
@@ -1068,7 +1236,8 @@ const _rawToolList: Tool[] = [
   },
   {
     name: "stagehand_discord_edit_channel",
-    description: "Edit a Discord channel name, topic, parent category, or position.",
+    description:
+      "Edit a Discord channel name, topic, parent category, position, or forum default auto-archive (hide after inactivity). default_auto_archive_duration minutes: 60, 1440, 4320, or 10080.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1078,6 +1247,11 @@ const _rawToolList: Tool[] = [
         topic: { type: "string" },
         parent_id: { type: "string" },
         position: { type: "number" },
+        default_auto_archive_duration: {
+          type: "number",
+          description: "Forum/text default auto-archive in minutes: 60 (1h), 1440 (1d), 4320 (3d), or 10080 (7d).",
+          enum: [60, 1440, 4320, 10080],
+        },
         reason: { type: "string" },
       },
       required: ["channel_id"],
@@ -1218,7 +1392,8 @@ const _rawToolList: Tool[] = [
   },
   {
     name: "stagehand_discord_create_forum_post",
-    description: "Create a forum post/thread with optional tags and pin.",
+    description:
+      "Create a forum post/thread with optional tags, pin, and auto_archive_duration (minutes: 60, 1440, 4320, 10080).",
     inputSchema: {
       type: "object",
       properties: {
@@ -1228,13 +1403,19 @@ const _rawToolList: Tool[] = [
         content: { type: "string" },
         tags: { type: "array", items: { type: "string" } },
         pinned: { type: "boolean" },
+        auto_archive_duration: {
+          type: "number",
+          description: "Hide after inactivity, in minutes: 60 (1h), 1440 (1d), 4320 (3d), or 10080 (7d).",
+          enum: [60, 1440, 4320, 10080],
+        },
       },
       required: ["forum_channel_id", "title", "content"],
     },
   },
   {
     name: "stagehand_discord_get_forum_post",
-    description: "Get a forum post/thread and recent messages.",
+    description:
+      "Get a forum post/thread and recent messages (includes autoArchiveDuration).",
     inputSchema: {
       type: "object",
       properties: { ...guildIdProp, thread_id: { type: "string" } },
@@ -1243,7 +1424,8 @@ const _rawToolList: Tool[] = [
   },
   {
     name: "stagehand_discord_list_forum_threads",
-    description: "List threads in a forum channel (active + optional archived).",
+    description:
+      "List threads in a forum channel (active + optional archived). Use with stagehand_discord_update_forum_post to mass-set auto_archive_duration.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1270,7 +1452,8 @@ const _rawToolList: Tool[] = [
   },
   {
     name: "stagehand_discord_update_forum_post",
-    description: "Update forum post title, tags, archived/locked/pinned.",
+    description:
+      "Update forum post title, tags, archived/locked/pinned, or auto_archive_duration (hide after inactivity). For mass manage: list threads then call this per thread. Minutes: 60, 1440, 4320, or 10080.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1281,6 +1464,11 @@ const _rawToolList: Tool[] = [
         archived: { type: "boolean" },
         locked: { type: "boolean" },
         pinned: { type: "boolean" },
+        auto_archive_duration: {
+          type: "number",
+          description: "Hide after inactivity, in minutes: 60 (1h), 1440 (1d), 4320 (3d), or 10080 (7d).",
+          enum: [60, 1440, 4320, 10080],
+        },
       },
       required: ["thread_id"],
     },

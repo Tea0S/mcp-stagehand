@@ -152,6 +152,33 @@ export async function dicePresetsLiveHandler(
   }
 }
 
+const DicePresetsPostSchema = z.object({
+  guild_id: z.string().optional(),
+  actor_id: z.string().optional(),
+  preset_name: z.string().min(1),
+  channel_id: z.string().min(1),
+  dice_set: z.string().optional(),
+});
+
+export async function dicePresetsPostHandler(
+  args: unknown,
+  client: StagehandClient
+): Promise<ToolResult> {
+  try {
+    const a = DicePresetsPostSchema.parse(args);
+    const data = await client.postJson("/v1/stagehand/dice/presets/post", {
+      guild_id: client.resolveGuildId(a.guild_id),
+      actor_id: client.resolveActorId(a.actor_id),
+      preset_name: a.preset_name,
+      channel_id: a.channel_id,
+      ...(a.dice_set ? { dice_set: a.dice_set } : {}),
+    });
+    return okJson(data);
+  } catch (e) {
+    return errText(e instanceof Error ? e.message : String(e));
+  }
+}
+
 export async function calendarLiveHandler(
   args: unknown,
   client: StagehandClient
@@ -191,7 +218,7 @@ const ListClaimsSchema = z.object({
   include_claims: z.boolean().optional(),
 });
 
-/** List Flow Builder claim pools (phone, locker, …) and optional claim rows. */
+/** List Flow Builder claim pools (phone, locker, …) and optional claim rows (includes claimId + pool settings). */
 export async function listClaimsHandler(
   args: unknown,
   client: StagehandClient
@@ -207,6 +234,268 @@ export async function listClaimsHandler(
       `/v1/stagehand/live/guilds/${guildId}/claims`,
       q
     );
+    return okJson(data);
+  } catch (e) {
+    return errText(e instanceof Error ? e.message : String(e));
+  }
+}
+
+const ClaimsAssignSchema = z.object({
+  guild_id: z.string().optional(),
+  pool: z.string().min(1),
+  subject: z.string().min(1).describe("Muse id or id:<museId> subject key"),
+  value: z.string().min(1),
+  label: z.string().optional(),
+  owner_id: z.union([z.string(), z.number()]).optional(),
+  fields: z.record(z.string()).optional().describe("Extra claim columns e.g. { Visibility: Public }"),
+});
+
+export async function claimsAssignHandler(
+  args: unknown,
+  client: StagehandClient
+): Promise<ToolResult> {
+  try {
+    const a = ClaimsAssignSchema.parse(args);
+    const guildId = client.resolveGuildId(a.guild_id);
+    const data = await client.postJson(
+      `/v1/stagehand/live/guilds/${guildId}/claims/assign`,
+      {
+        pool: a.pool,
+        subject: a.subject,
+        value: a.value,
+        label: a.label || "",
+        ownerId: a.owner_id,
+        fields: a.fields || {},
+      }
+    );
+    return okJson(data);
+  } catch (e) {
+    return errText(e instanceof Error ? e.message : String(e));
+  }
+}
+
+/** Max claims per upsert call (matches StageHand bot). */
+export const CLAIMS_UPSERT_BATCH_MAX = 25;
+/** Pause between upsert tool calls during backfill (generous Discord-safe gap). */
+export const CLAIMS_UPSERT_CALL_GAP_MS = 2000;
+
+let lastClaimsUpsertAt = 0;
+
+async function paceClaimsUpsert(): Promise<void> {
+  const now = Date.now();
+  const wait = lastClaimsUpsertAt + CLAIMS_UPSERT_CALL_GAP_MS - now;
+  if (wait > 0) {
+    await new Promise((r) => setTimeout(r, wait));
+  }
+  lastClaimsUpsertAt = Date.now();
+}
+
+const ClaimsUpsertItemSchema = z.object({
+  pool: z.string().min(1),
+  subject: z.string().min(1).describe("Muse id or id:<museId>"),
+  value: z.string().min(1),
+  label: z.string().optional(),
+  owner_id: z.union([z.string(), z.number()]).optional(),
+  claim_id: z.string().optional().describe("Update this claim id (multi-claim pools)"),
+  fields: z.record(z.string()).optional(),
+});
+
+const ClaimsUpsertSchema = z.object({
+  guild_id: z.string().optional(),
+  /** Single-claim shorthand (same fields as one claims[] entry). */
+  pool: z.string().optional(),
+  subject: z.string().optional(),
+  value: z.string().optional(),
+  label: z.string().optional(),
+  owner_id: z.union([z.string(), z.number()]).optional(),
+  claim_id: z.string().optional(),
+  fields: z.record(z.string()).optional(),
+  claims: z.array(ClaimsUpsertItemSchema).max(CLAIMS_UPSERT_BATCH_MAX).optional(),
+  refresh_directories: z
+    .boolean()
+    .optional()
+    .describe("Refresh living claim directories after changes (default true; paced per pool)"),
+});
+
+/**
+ * Create or update claims (backfill). Prefer claims[] batches of ≤25.
+ * Unlike assign, single-pool subjects already holding a value get updated.
+ * Enforces a ~2s gap between upsert tool calls.
+ */
+export async function claimsUpsertHandler(
+  args: unknown,
+  client: StagehandClient
+): Promise<ToolResult> {
+  try {
+    const a = ClaimsUpsertSchema.parse(args ?? {});
+    const guildId = client.resolveGuildId(a.guild_id);
+    let claims = a.claims ? [...a.claims] : [];
+    if (!claims.length && a.pool && a.subject && a.value) {
+      claims = [
+        {
+          pool: a.pool,
+          subject: a.subject,
+          value: a.value,
+          label: a.label,
+          owner_id: a.owner_id,
+          claim_id: a.claim_id,
+          fields: a.fields,
+        },
+      ];
+    }
+    if (!claims.length) {
+      return errText("Provide claims[] (≤25) or pool+subject+value");
+    }
+    if (claims.length > CLAIMS_UPSERT_BATCH_MAX) {
+      return errText(
+        `Max ${CLAIMS_UPSERT_BATCH_MAX} claims per upsert. Split the backfill and wait ~2s between calls.`
+      );
+    }
+    await paceClaimsUpsert();
+    const data = await client.postJson(
+      `/v1/stagehand/live/guilds/${guildId}/claims/upsert`,
+      {
+        claims: claims.map((c) => ({
+          pool: c.pool,
+          subject: c.subject,
+          value: c.value,
+          label: c.label || "",
+          ownerId: c.owner_id,
+          claimId: c.claim_id,
+          fields: c.fields || {},
+        })),
+        refreshDirectories: a.refresh_directories !== false,
+      }
+    );
+    return okJson(data);
+  } catch (e) {
+    return errText(e instanceof Error ? e.message : String(e));
+  }
+}
+
+const ClaimsReleaseSchema = z.object({
+  guild_id: z.string().optional(),
+  pool: z.string().min(1),
+  subject: z.string().optional(),
+  value: z.string().optional(),
+  claim_id: z.string().optional(),
+});
+
+export async function claimsReleaseHandler(
+  args: unknown,
+  client: StagehandClient
+): Promise<ToolResult> {
+  try {
+    const a = ClaimsReleaseSchema.parse(args);
+    if (!a.subject && !a.value && !a.claim_id) {
+      return errText("Provide subject, value, and/or claim_id");
+    }
+    const guildId = client.resolveGuildId(a.guild_id);
+    const data = await client.postJson(
+      `/v1/stagehand/live/guilds/${guildId}/claims/release`,
+      {
+        pool: a.pool,
+        subject: a.subject,
+        value: a.value,
+        claimId: a.claim_id,
+      }
+    );
+    return okJson(data);
+  } catch (e) {
+    return errText(e instanceof Error ? e.message : String(e));
+  }
+}
+
+const ClaimsPurgeSchema = z.object({
+  guild_id: z.string().optional(),
+  pool: z.string().optional(),
+  confirm: z.boolean().optional(),
+});
+
+export async function claimsPurgeHandler(
+  args: unknown,
+  client: StagehandClient
+): Promise<ToolResult> {
+  try {
+    const a = ClaimsPurgeSchema.parse(args ?? {});
+    const guildId = client.resolveGuildId(a.guild_id);
+    const data = await client.postJson(
+      `/v1/stagehand/live/guilds/${guildId}/claims/purge`,
+      { pool: a.pool, confirm: Boolean(a.confirm) }
+    );
+    return okJson(data);
+  } catch (e) {
+    return errText(e instanceof Error ? e.message : String(e));
+  }
+}
+
+const ClaimsPostSchema = z.object({
+  guild_id: z.string().optional(),
+  pool: z.string().optional(),
+  message: z.string().optional(),
+  confirm: z.boolean().optional(),
+});
+
+export async function claimsPostHandler(
+  args: unknown,
+  client: StagehandClient
+): Promise<ToolResult> {
+  try {
+    const a = ClaimsPostSchema.parse(args ?? {});
+    const guildId = client.resolveGuildId(a.guild_id);
+    const data = await client.postJson(
+      `/v1/stagehand/live/guilds/${guildId}/claims/post`,
+      {
+        pool: a.pool,
+        message: a.message || "",
+        confirm: Boolean(a.confirm),
+      }
+    );
+    return okJson(data);
+  } catch (e) {
+    return errText(e instanceof Error ? e.message : String(e));
+  }
+}
+
+const ClaimsPoolSettingsSchema = z.object({
+  guild_id: z.string().optional(),
+  pool: z.string().min(1),
+  settings: z
+    .object({
+      claimsPerSubject: z.enum(["single", "multiple"]).optional(),
+      maxClaimsPerSubject: z.number().nullable().optional(),
+      uniqueValues: z.boolean().optional(),
+      caseSensitiveValues: z.boolean().optional(),
+      subjectType: z.enum(["muse", "player", "custom"]).optional(),
+      allowClaimEditing: z.boolean().optional(),
+      allowClaimRelease: z.boolean().optional(),
+      fieldSchema: z
+        .array(
+          z.object({
+            key: z.string(),
+            label: z.string().optional(),
+            type: z.string().optional(),
+          })
+        )
+        .optional(),
+    })
+    .optional(),
+});
+
+/** Get or patch pool settings. Omit settings to GET; pass settings to PATCH. */
+export async function claimsPoolSettingsHandler(
+  args: unknown,
+  client: StagehandClient
+): Promise<ToolResult> {
+  try {
+    const a = ClaimsPoolSettingsSchema.parse(args);
+    const guildId = client.resolveGuildId(a.guild_id);
+    const path = `/v1/stagehand/live/guilds/${guildId}/claims/pools/${encodeURIComponent(a.pool)}/settings`;
+    if (a.settings) {
+      const data = await client.patchJson(path, { settings: a.settings });
+      return okJson(data);
+    }
+    const data = await client.getJson(path);
     return okJson(data);
   } catch (e) {
     return errText(e instanceof Error ? e.message : String(e));

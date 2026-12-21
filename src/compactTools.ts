@@ -1,0 +1,201 @@
+import type { Tool } from "@modelcontextprotocol/sdk/types.js";
+
+const guild = { guild_id: { type: "string", description: "Guild snowflake; resolve names with stagehand_list_guilds." } };
+const actor = { actor_id: { type: "string", description: "Optional; sh_ keys bind the owner." } };
+const argsObj = {
+  args: {
+    type: "object",
+    description: "Action-specific fields (ids, payloads, names).",
+    additionalProperties: true,
+  },
+};
+
+function tool(
+  name: string,
+  description: string,
+  properties: Record<string, object>,
+  required?: string[],
+  readOnly = false
+): Tool {
+  return {
+    name,
+    description,
+    inputSchema: {
+      type: "object",
+      properties,
+      ...(required ? { required } : {}),
+    },
+    annotations: {
+      title: name.replace(/^stagehand_/, "").replace(/_/g, " "),
+      readOnlyHint: readOnly,
+      destructiveHint: false,
+      openWorldHint: true,
+    },
+  };
+}
+
+/** Advertised MCP surface — keep small so ChatGPT can load StageHand + BackDrop together. */
+export const compactToolList: Tool[] = [
+  tool("stagehand_auth_check", "Verify StageHand MCP auth. Call when setup fails.", { ...guild }, undefined, true),
+  tool(
+    "stagehand_catalog",
+    "StageHand 2.0 engines map + feature checklist. Optional feature filter. Call before inventing write paths.",
+    { feature: { type: "string", description: "Optional feature id such as flows, claims, trackers, dice." } },
+    undefined,
+    true
+  ),
+  tool(
+    "stagehand_list_guilds",
+    "List servers this user can manage. Use when the user names a server.",
+    { query: { type: "string" }, name: { type: "string" } },
+    undefined,
+    true
+  ),
+  tool("stagehand_get_surface", "Read guild StageHand config. Reuse existing rows before writing.", { ...guild }, undefined, true),
+  tool("stagehand_list_channels", "List channels/roles StageHand can see. Never invent snowflakes.", { ...guild }, undefined, true),
+  tool("stagehand_list_emojis", "List guild custom emojis.", { ...guild }, undefined, true),
+  tool(
+    "stagehand_guild_update",
+    "Write one guild config section. Read surface first; merge_from_surface true. Dice presets: reuse existing unless the user asked for a new reusable preset.",
+    {
+      ...guild,
+      ...actor,
+      section: { type: "string" },
+      guild_payload: { type: "object", additionalProperties: true },
+      merge_from_surface: { type: "boolean" },
+    },
+    ["section", "guild_payload"]
+  ),
+  tool(
+    "stagehand_upload_asset",
+    "Upload StageHand art. Ask for a file first. kind: scene_image|dice_face|mailbox_header|ifttt_static|index_thumb|lore_banner.",
+    {
+      ...guild,
+      ...actor,
+      kind: { type: "string" },
+      image_path: { type: "string" },
+      image_base64: { type: "string" },
+      ...argsObj,
+    },
+    ["kind"]
+  ),
+  tool(
+    "stagehand_indexes",
+    "Indexes engine. action: list|upsert|group_upsert|layered_upsert|delete|group_delete|layered_delete|refresh|materialize_thumbs.",
+    { ...guild, ...actor, action: { type: "string" }, ...argsObj },
+    ["action"]
+  ),
+  tool(
+    "stagehand_lore",
+    "Panels engine. action: panel_upsert|panel_delete|snippet_upsert|snippet_delete|carousel_upsert|carousel_delete|selector_upsert|selector_delete|export|import|validate_layout. Resolve panels by display name.",
+    { ...guild, ...actor, action: { type: "string" }, ...argsObj },
+    ["action"]
+  ),
+  tool(
+    "stagehand_flows",
+    "Flows engine (glue). action: list|get|upsert|delete|node_catalog. Compose with Claims/Trackers/Calendar/Panels/Dice.",
+    { ...guild, ...actor, action: { type: "string" }, flow_id: { type: "string" }, ...argsObj },
+    ["action"]
+  ),
+  tool(
+    "stagehand_forms",
+    "Forms intake. action: upsert|delete|post_panel|export|import.",
+    { ...guild, ...actor, action: { type: "string" }, ...argsObj },
+    ["action"]
+  ),
+  tool(
+    "stagehand_mailboxes",
+    "Mailboxes. action: upsert|delete|refresh|opener_presets.",
+    { ...guild, ...actor, action: { type: "string" }, ...argsObj },
+    ["action"]
+  ),
+  tool(
+    "stagehand_roles",
+    "Roles utility. action: sync|post_panel.",
+    { ...guild, ...actor, action: { type: "string" }, ...argsObj },
+    ["action"]
+  ),
+  tool(
+    "stagehand_claims",
+    "Claims engine. action: list|lookup|muse|assign|upsert|release|purge|post|pool_settings. Inspect pools before inventing parallel state.",
+    { ...guild, ...actor, action: { type: "string" }, pool: { type: "string" }, ...argsObj },
+    ["action"]
+  ),
+  tool(
+    "stagehand_dice",
+    "Dice play loop. action: presets_live|presets_post|images_list|images_delete|result_embed. result_embed returns custom format variables, default template, and optional normalize of args.result_embed. Read live presets and muse-card dice before creating a new preset.",
+    {
+      ...guild,
+      ...actor,
+      action: { type: "string" },
+      preset_name: { type: "string" },
+      channel_id: { type: "string" },
+      dice_set: { type: "string" },
+      ...argsObj,
+    },
+    ["action"]
+  ),
+  tool(
+    "stagehand_muse_dice",
+    "Read the signed-in user's muse-card / character-sheet dice. Reuse those presets instead of minting a one-off. Optional muse_id or name query.",
+    { muse_id: { type: "string" }, query: { type: "string" }, ...actor },
+    undefined,
+    true
+  ),
+  tool(
+    "stagehand_trackers",
+    "Trackers engine. action: list|upsert|delete|settings|meters|meter_upsert. Live bot APIs; may be guild-gated.",
+    { ...guild, ...actor, action: { type: "string" }, tracker_id: { type: "string" }, ...argsObj },
+    ["action"]
+  ),
+  tool(
+    "stagehand_packs",
+    "Browse official packs/recipes and this guild's pack library/surfaces. Does not apply packs — dashboard apply, then rebind channels/roles.",
+    { ...guild, pack_id: { type: "string" } },
+    undefined,
+    true
+  ),
+  tool(
+    "stagehand_live",
+    "Live bot previews. action: calendar|reputation.",
+    { ...guild, action: { type: "string" } },
+    ["action"],
+    true
+  ),
+  tool(
+    "stagehand_birthdays",
+    "Birthdays utility (prefer Trackers recipes for new clocks). action: list|create|patch|delete|settings.",
+    { ...guild, ...actor, action: { type: "string" }, ...argsObj },
+    ["action"]
+  ),
+  tool(
+    "stagehand_mia_hiatus",
+    "MIA & Hiatus. action: surface|migration_mode|mia_enabled|hiatus_upsert|hiatus_end|mia_clear|mia_mark|policy_update|activity_touch|events|submit_config|post_staff_template.",
+    { ...guild, ...actor, action: { type: "string" }, ...argsObj },
+    ["action"]
+  ),
+  tool(
+    "stagehand_challenges",
+    "Challenges game loop. action: export|import|copy|post_finish.",
+    { ...guild, ...actor, action: { type: "string" }, ...argsObj },
+    ["action"]
+  ),
+  tool(
+    "stagehand_ifttt",
+    "Legacy Rules pending reminders. action: pending_list|pending_cancel. Prefer Flows for new automation.",
+    { ...guild, ...actor, action: { type: "string" }, reminder_id: { type: "string" } },
+    ["action"]
+  ),
+  tool(
+    "stagehand_utility",
+    "Rare utilities. action: honeypot|ticker_test|scene_image_delete|emoji_stats|emojis_delete.",
+    { ...guild, ...actor, action: { type: "string" }, ...argsObj },
+    ["action"]
+  ),
+  tool(
+    "stagehand_discord",
+    "Discord guild ops for StageHand setup. op: capabilities|get_channel|create_category|edit_category|delete_category|create_text_channel|create_forum_channel|create_voice_channel|edit_channel|delete_channel|set_channel_permissions|remove_channel_permissions|list_roles|create_role|edit_role|delete_role|assign_role|remove_role|get_forum_channels|create_forum_post|get_forum_post|list_forum_threads|reply_to_forum|update_forum_post|delete_forum_post|get_forum_tags|set_forum_tags|send|read_messages|edit_message|delete_message|add_reaction|add_multiple_reactions|remove_reaction|get_reaction_users|pin_message|unpin_message|list_pinned_messages|list_members|get_member|create_webhook|edit_webhook|delete_webhook|send_webhook_message. Put ids and bodies in args. Check capabilities before mutations.",
+    { ...guild, ...actor, op: { type: "string" }, ...argsObj },
+    ["op"]
+  ),
+];

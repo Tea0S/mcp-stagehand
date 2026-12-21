@@ -48,8 +48,10 @@ export const SETUP_FEATURES = [
   "indexes",
   "lore",
   "flows",
+  "claims",
   "birthdays",
   "mia_hiatus",
+  "trackers",
 ] as const;
 
 export type SetupFeature = (typeof SETUP_FEATURES)[number];
@@ -99,6 +101,8 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
     write_via: [
       "stagehand_guild_update(section=dice|diceSets|dicePresets|dicePostAutomation)",
       "stagehand_upload_asset(kind=dice_face)",
+      "stagehand_dice action=presets_post",
+      "stagehand_dice action=result_embed",
     ],
     required_ids: ["guild_id", "set_name for faces"],
     required_assets: ["PNG/WebP per die face when custom faces are requested"],
@@ -106,12 +110,20 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
     ask_user_if_missing: [
       "Dice set name and die types (d4/d6/…)",
       "Image files for each face if they want custom art",
-      "Channel for dice posts if automating",
+      "Channel for dice preset buttons if posting to Discord",
     ],
-    discord_first_publish_notes: [],
+    discord_first_publish_notes: [
+      "Reuse an existing dice preset when posting buttons. Save a new dicePresets row only when the user asked for a reusable preset and nothing existing fits, then stagehand_dice_presets_post with preset_name + channel_id from stagehand_list_channels.",
+    ],
     tips: [
       "Upload faces with stagehand_upload_asset kind=dice_face (set_name, die_type, face).",
       "Do not invent image URLs — ask for files or skip custom faces.",
+      "Posting buttons requires an existing preset with at least one button.",
+      "Read stagehand_get_surface config.dicePresets and stagehand_dice_presets_live before writing dicePresets.",
+      "Reuse a matching guild preset. Character sheets / muse cards copy these guild presets — do not create a per-character, per-NPC, per-scene, or single-roll preset when an existing one fits.",
+      "Create or edit dicePresets only when the user asked for a new reusable preset and nothing existing fits.",
+      "Button result formats: embed | medium | simple | custom. For custom layouts call stagehand_dice action=result_embed first (variables, default template, image_slot none|image|thumbnail).",
+      "Custom embeds: set button.format=custom and preset.result_embed (optional per-button result_embed override). Write via guild_update section=dicePresets. No custom image URLs — dice faces only.",
     ],
   },
   mailboxes: {
@@ -290,19 +302,68 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
     write_via: ["stagehand_lore_*", "stagehand_upload_asset(kind=lore_banner)"],
     required_ids: ["guild_id"],
     required_assets: [],
-    optional: ["banner", "channel_id"],
-    ask_user_if_missing: ["Panel name/content", "Target channel", "Banner image if any"],
-    discord_first_publish_notes: ["First publish often needs /lore panel once in Discord."],
-    tips: [],
+    optional: ["banner", "channel_id", "accessory buttons", "carousel accessory_buttons"],
+    ask_user_if_missing: [
+      "Panel display name/content",
+      "Target channel",
+      "Banner image if any",
+    ],
+    discord_first_publish_notes: [
+      "First primary publish often needs /lore panel once in Discord.",
+      "Flow Builder lore_panel_post / lore_carousel_post can post tracked copies (buttons survive restarts when track_post is true).",
+    ],
+    tips: [
+      "Resolve panels by name from surface config.loreCarousels.panels — use _key internally; never ask users for panel ids.",
+      "Carousel extra buttons: carousel_data.accessory_buttons (same kinds as panel buttons: url, snippet, carousel, dice, flow, form, scene).",
+      "Panel body supports {user}/@user and {{mm:…}}/{{sh:…}}/{{bd:…}} chips when posted from a flow.",
+    ],
   },
   flows: {
     write_via: ["stagehand_flow_*", "stagehand_upload_asset(kind=ifttt_static)"],
     required_ids: ["guild_id"],
     required_assets: [],
     optional: ["static images for flow nodes"],
-    ask_user_if_missing: ["What should trigger and what actions", "Channel/role ids used in the graph"],
+    ask_user_if_missing: [
+      "What should trigger and what actions",
+      "Channel/role ids used in the graph",
+      "Which lore panel/carousel (by display name) if posting one",
+    ],
     discord_first_publish_notes: [],
-    tips: ["Use stagehand_flow_node_catalog before inventing node types."],
+    tips: [
+      "Use stagehand_flow_node_catalog before inventing node types.",
+      "For multi-claim social-style pools: stagehand_claims_pool_settings (claimsPerSubject=multiple) before wiring assign/enter/release nodes.",
+      "Welcome/accept flows: custom_slash_command + slash_options (user + string choices) → value_equals branches → roles_add_remove → lore_panel_post (track_post true).",
+      "Condition type is member_has_role (not has_role).",
+    ],
+  },
+  claims: {
+    write_via: [
+      "stagehand_claims_upsert",
+      "stagehand_claims_assign",
+      "stagehand_claims_release",
+      "stagehand_claims_purge",
+      "stagehand_claims_post",
+      "stagehand_claims_pool_settings",
+    ],
+    required_ids: ["guild_id", "pool"],
+    required_assets: [],
+    optional: ["subject / muse id", "claim_id for multi-claim release"],
+    ask_user_if_missing: [
+      "Pool name",
+      "Whether muses may hold multiple claims",
+      "Value / label / muse when assigning",
+    ],
+    discord_first_publish_notes: [],
+    tips: [
+      "Backfill with stagehand_claims_upsert (claims[] ≤25, ~2s between calls); assign does not overwrite.",
+      "stagehand_list_claims shows settings + claimId + fields columns.",
+      "enter_claim extra_fields: up to 4 modal fields (text/radio_group/select) stored on the claim.",
+      "post_claim_list field_filters e.g. Visibility=Public for directories.",
+      "Purge/post are dry-run unless confirm=true.",
+      "Defaults match legacy phone/address: one claim per muse, unique values.",
+      "Claims hold structured world/character state. Inspect pools before inventing parallel one-off config.",
+      "Prefer Flows to assign, look up, or post claims.",
+    ],
   },
   birthdays: {
     write_via: ["stagehand_birthdays_*"],
@@ -332,6 +393,26 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
     tips: [
       "Start with stagehand_mia_hiatus_surface.",
       "Not general Discord moderation — only MIA/Hiatus StageHand state.",
+    ],
+  },
+  trackers: {
+    write_via: [
+      "GET/POST/PATCH/DELETE /v1/stagehand/live/guilds/{guild_id}/trackers",
+      "PATCH /v1/stagehand/live/guilds/{guild_id}/trackers/settings",
+    ],
+    required_ids: ["guild_id"],
+    required_assets: [],
+    optional: ["tracker definition JSON", "muse_id on meter rows"],
+    ask_user_if_missing: [
+      "Tracker name / kind",
+      "Whether meters are per-muse or server-wide",
+    ],
+    discord_first_publish_notes: [
+      "Trackers are live bot APIs — StageHand bot must be online. Dedicated MCP CRUD tools are not shipped yet; use control-plane live routes or the dashboard.",
+    ],
+    tips: [
+      "Prefer muse_id on subject rows when MultiMuse ids are known.",
+      "Discover live routes via stagehand_capability_catalog feature=trackers.",
     ],
   },
 };

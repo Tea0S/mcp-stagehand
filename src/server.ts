@@ -8,10 +8,12 @@ import {
 import { z } from "zod";
 import { StagehandClient } from "./client.js";
 import type { StagehandConfig } from "./config.js";
+import { SERVER_INSTRUCTIONS } from "./instructions.js";
 import { promptList, renderPrompt } from "./prompts.js";
 import { redactSecrets } from "./security.js";
+import { compactHandlers } from "./compactHandlers.js";
+import { compactToolList } from "./compactTools.js";
 import { toolHandlers } from "./toolHandlers.js";
-import { toolList } from "./toolList.js";
 
 export class StagehandMCPServer {
   private server: Server;
@@ -31,6 +33,7 @@ export class StagehandMCPServer {
           tools: {},
           prompts: {},
         },
+        instructions: SERVER_INSTRUCTIONS,
       }
     );
     this.setupHandlers();
@@ -38,7 +41,7 @@ export class StagehandMCPServer {
 
   private setupHandlers() {
     this.server.setRequestHandler(ListToolsRequestSchema, async () => ({
-      tools: toolList,
+      tools: compactToolList,
     }));
 
     this.server.setRequestHandler(ListPromptsRequestSchema, async () => ({
@@ -54,7 +57,7 @@ export class StagehandMCPServer {
     this.server.setRequestHandler(CallToolRequestSchema, async (request) => {
       const { name, arguments: args } = request.params;
       try {
-        const handler = toolHandlers[name];
+        const handler = compactHandlers[name] || toolHandlers[name];
         if (!handler) {
           return {
             content: [{ type: "text", text: `Unknown tool: ${name}` }],

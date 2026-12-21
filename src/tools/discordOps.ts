@@ -153,6 +153,10 @@ export async function discordCreateVoiceChannelHandler(args: unknown, client: St
   });
 }
 
+const autoArchiveDuration = z
+  .union([z.literal(60), z.literal(1440), z.literal(4320), z.literal(10080)])
+  .optional();
+
 export async function discordEditChannelHandler(args: unknown, client: StagehandClient) {
   return wrap(async () => {
     const a = z
@@ -163,6 +167,7 @@ export async function discordEditChannelHandler(args: unknown, client: Stagehand
         topic: z.string().optional(),
         parent_id: z.string().optional(),
         position: z.number().optional(),
+        default_auto_archive_duration: autoArchiveDuration,
         reason: z.string().optional(),
       })
       .parse(args);
@@ -356,6 +361,7 @@ export async function discordCreateForumPostHandler(args: unknown, client: Stage
         content: z.string().min(1),
         tags: z.array(z.string()).optional(),
         pinned: z.boolean().optional(),
+        auto_archive_duration: autoArchiveDuration,
       })
       .parse(args);
     return client.postJson("/v1/stagehand/discord/forum-posts", bodyGuild(client, a));
@@ -421,6 +427,7 @@ export async function discordUpdateForumPostHandler(args: unknown, client: Stage
         archived: z.boolean().optional(),
         locked: z.boolean().optional(),
         pinned: z.boolean().optional(),
+        auto_archive_duration: autoArchiveDuration,
       })
       .parse(args);
     const { thread_id, ...rest } = a;

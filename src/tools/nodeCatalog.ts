@@ -1,6 +1,8 @@
 /**
- * Curated Flow Builder node catalog (mirrors StageHand advanced IFTTT builtins).
- * Not exhaustive of every config field — enough for an agent to pick types safely.
+ * Offline fallback Flow Builder node catalog.
+ * Live SoT is StageHand ``GET /api/v1/flows/node-catalog`` via control plane
+ * ``/v1/stagehand/live/flows/node-catalog``. Prefer the live payload; keep this
+ * list only for when the bot/CP is unreachable.
  */
 
 export type CatalogNode = {
@@ -41,6 +43,24 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
   },
   {
     kind: "event",
+    type: "form_submitted",
+    summary: "Form finished (thread posted)",
+    config_hints: { workflow_id: "optional form filter" },
+  },
+  {
+    kind: "event",
+    type: "form_submission_approved",
+    summary: "Staff accepted a form submission",
+    config_hints: { workflow_id: "optional form filter" },
+  },
+  {
+    kind: "event",
+    type: "form_submission_rejected",
+    summary: "Staff rejected a form submission",
+    config_hints: { workflow_id: "optional form filter" },
+  },
+  {
+    kind: "event",
     type: "scene_opened",
     summary: "StageHand opened a scene",
     config_hints: {
@@ -66,23 +86,25 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
   {
     kind: "event",
     type: "custom_slash_command",
-    summary: "Custom guild slash command",
+    summary: "Custom guild slash command (/namespace subcommand)",
     config_hints: {
-      command_name: "required",
+      command_name: "required lowercase subcommand",
       command_description: "shown in Discord",
+      slash_options:
+        "optional [{name,type,description,required,choices?}]; types: user|string|integer|boolean|channel|role|mentionable|number. A user option becomes the trigger member; staff runner is {invoker}. String choices expose {option_name}.",
     },
   },
   {
     kind: "event",
     type: "custom_prefix_command",
     summary: "Custom !command / @bot command",
-    config_hints: { command_name: "required" },
+    config_hints: { command_name: "required", channel_id: "optional restrict" },
   },
   {
     kind: "event",
     type: "message_reaction_add",
     summary: "Reaction on a specific message",
-    config_hints: { channel_id: "required", message_id: "required" },
+    config_hints: { channel_id: "required", message_id: "required", emoji: "optional" },
   },
   { kind: "event", type: "mia_marked", summary: "Player added to MIA list" },
   { kind: "event", type: "mia_cleared", summary: "Player removed from MIA list" },
@@ -106,21 +128,42 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
     summary: "Staff approved dice challenge",
   },
 
-  // Common conditions (dashboard condition kinds)
+  // Conditions (dashboard / bot type names)
   {
     kind: "condition",
-    type: "has_role",
+    type: "member_has_role",
     summary: "Member has / lacks roles",
     config_hints: { role_ids: "snowflakes", mode: "any | all", invert: "bool" },
   },
   {
     kind: "condition",
-    type: "channel_is",
-    summary: "Event channel matches",
-    config_hints: { channel_ids: "allowlist" },
+    type: "value_equals",
+    summary: "Compare two values (templates OK)",
+    config_hints: {
+      left: "{house} or other Variable",
+      right: "literal or template",
+      case_insensitive: "bool (default true)",
+    },
+  },
+  {
+    kind: "condition",
+    type: "thread_parent_forum",
+    summary: "Thread is under this forum",
+    config_hints: { forum_id: "forum snowflake" },
+  },
+  {
+    kind: "condition",
+    type: "channel_is_type",
+    summary: "Context channel type",
+    config_hints: { channel_type: "text | forum | thread | voice | category | …" },
+  },
+  {
+    kind: "condition",
+    type: "member_leave",
+    summary: "True when the event is a member leave",
   },
 
-  // Actions (high-value subset + common builders)
+  // Actions
   {
     kind: "action",
     type: "roles_add_remove",
@@ -163,6 +206,11 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
   },
   {
     kind: "action",
+    type: "dice_post_preset_by_tag",
+    summary: "Post Dice presets matching a tag",
+  },
+  {
+    kind: "action",
     type: "checklist_post_preset",
     summary: "Post checklist from preset",
   },
@@ -183,6 +231,26 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
   { kind: "action", type: "thread_lock", summary: "Lock/unlock thread" },
   {
     kind: "action",
+    type: "thread_keep_listed",
+    summary: "Keep thread listed in the channel sidebar",
+  },
+  {
+    kind: "action",
+    type: "thread_slowmode",
+    summary: "Set thread slowmode seconds",
+  },
+  {
+    kind: "action",
+    type: "thread_muse_pick",
+    summary: "Pick muses that posted in this thread → {selected_muses}",
+  },
+  {
+    kind: "action",
+    type: "server_muse_pick",
+    summary: "Pick public server muses → {selected_muses}",
+  },
+  {
+    kind: "action",
     type: "guild_emoji_create",
     summary: "Create server emoji from markup or CDN URL",
     config_hints: { source: "{command_args}", name: "optional emoji name" },
@@ -200,30 +268,66 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
   },
   {
     kind: "action",
+    type: "lore_panel_post",
+    summary: "Post a one-off copy of a saved lore panel (welcome/accept flows)",
+    config_hints: {
+      panel_key:
+        "required — resolve by display name from surface config.loreCarousels.panels (use _key; never invent or ask users for panel ids)",
+      channel_id: "optional blank = event thread/channel",
+      ping_user: "bool (default true)",
+      ping_content: "{user} / @user templates",
+      track_post: "bool (default true) — keep on so panel buttons survive bot restarts",
+    },
+  },
+  {
+    kind: "action",
+    type: "lore_carousel_post",
+    summary: "Post a one-off copy of a saved lore carousel",
+    config_hints: {
+      carousel_key:
+        "required — resolve by title/header from surface config.loreCarousels.carousels (carousel_id/_key)",
+      channel_id: "optional blank = event thread/channel",
+      ping_user: "bool (default true)",
+      ping_content: "{user} templates",
+      track_post: "bool (default true) — keep on so nav/accessory buttons survive restarts",
+    },
+  },
+  {
+    kind: "action",
     type: "link_muse_thread",
     summary: "Link/unlink muse to command thread",
   },
   {
     kind: "action",
     type: "assign_claim",
-    summary: "Save claim value in named pool",
+    summary:
+      "Save claim value in named pool (single keeps first; multiple adds when pool settings allow)",
   },
   {
     kind: "action",
     type: "enter_claim",
-    summary: "Ask for text and save claim",
+    summary:
+      "Ask for text and save claim; optional extra_fields (max 4 text/radio/select) on the same modal",
   },
-  { kind: "action", type: "release_claim", summary: "Free a claim in a pool" },
-  { kind: "action", type: "lookup_claim", summary: "Lookup claim in a pool" },
+  {
+    kind: "action",
+    type: "release_claim",
+    summary: "Free a claim; multi-claim pools need value or claim_id",
+  },
+  {
+    kind: "action",
+    type: "lookup_claim",
+    summary: "Lookup claim in a pool (sets claim_id/value/label)",
+  },
   {
     kind: "action",
     type: "post_claim_list",
-    summary: "Post pool claims as directory",
+    summary: "Post pool claims as directory; optional field_filters Key=Value",
   },
   {
     kind: "action",
     type: "generate_number",
-    summary: "Random / phone number into pool",
+    summary: "Random / phone number into pool (respects uniqueness + cardinality)",
   },
   {
     kind: "action",
@@ -234,6 +338,41 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
     kind: "action",
     type: "pick_from_list",
     summary: "Show list; save chosen line",
+  },
+  {
+    kind: "action",
+    type: "mailbox_add",
+    summary: "Add mailbox index entry for a thread",
+  },
+  {
+    kind: "action",
+    type: "info_display_refresh",
+    summary: "Refresh Info Display renames",
+  },
+  {
+    kind: "action",
+    type: "ticker_push_next",
+    summary: "Post the next ticker line now",
+  },
+  {
+    kind: "action",
+    type: "backdrop_map_suggest",
+    summary: "Suggest a BackDrop map pin from flow context",
+  },
+  {
+    kind: "action",
+    type: "reputation_link_pending",
+    summary: "Link pending reputation profile",
+  },
+  {
+    kind: "action",
+    type: "birthday_track_from_profile",
+    summary: "Track birthday from MultiMuse / profile",
+  },
+  {
+    kind: "action",
+    type: "channel_static_image",
+    summary: "Post a static image from advanced_ifttt_static/",
   },
 ];
 

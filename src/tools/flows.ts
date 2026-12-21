@@ -201,6 +201,33 @@ export async function flowUpsertHandler(
     const parsed = FlowSchema.parse(unwrapFlow(a.flow));
     const flow = parsed as FlowGraph;
 
+    const warnings: string[] = [];
+    for (const node of flow.nodes || []) {
+      const ntype = String(node.type || "");
+      const cfg = (node.config || {}) as Record<string, unknown>;
+      if (ntype === "has_role") {
+        warnings.push(
+          `Node ${node.id}: use type member_has_role (not has_role).`
+        );
+      }
+      if (ntype === "lore_panel_post" && !String(cfg.panel_key || "").trim()) {
+        warnings.push(
+          `Node ${node.id}: lore_panel_post needs panel_key — resolve by panel name from surface config.loreCarousels.panels.`
+        );
+      }
+      if (
+        ntype === "lore_carousel_post" &&
+        !String(cfg.carousel_key || cfg.carousel_id || "").trim()
+      ) {
+        warnings.push(
+          `Node ${node.id}: lore_carousel_post needs carousel_key — resolve by title from surface config.loreCarousels.carousels.`
+        );
+      }
+      if (ntype === "custom_slash_command" && !String(cfg.command_name || "").trim()) {
+        warnings.push(`Node ${node.id}: custom_slash_command needs command_name.`);
+      }
+    }
+
     const advanced = await readAdvanced(client, guildId);
     const flows = [...(advanced.flows || [])];
     const idx = flows.findIndex((f) => String(f.id) === String(flow.id));
@@ -230,6 +257,7 @@ export async function flowUpsertHandler(
       updated: idx >= 0,
       flow_count: flows.length,
       write_result: writeResult,
+      ...(warnings.length ? { warnings } : {}),
       note: "Flow saved to StageHand Flow Builder (iftttAdvanced). Bot sync was requested by the control plane.",
     });
   } catch (e) {
@@ -275,41 +303,144 @@ const CatalogSchema = z.object({
   kind: z.enum(["event", "condition", "action"]).optional(),
 });
 
+const CATALOG_TIPS = [
+  "Resolve lore panels/carousels by display name from stagehand_get_surface → config.loreCarousels (panels[].name / carousels[].ephemeral_title or pages[0].header). Store panel_key / carousel_key as the row _key or carousel_id — never ask users for panel ids.",
+  "custom_slash_command: put Discord options in config.slash_options. A user option becomes the trigger member ({user}); the staff who ran the command is {invoker}. Choice/string options become {option_name}.",
+  "lore_panel_post / lore_carousel_post: keep track_post true so buttons survive bot restarts. Blank channel_id = event thread/channel.",
+  "Branching on slash choices: value_equals with left like {house} and right the choice value; fan out then merge to shared actions.",
+  "Condition type is member_has_role (not has_role).",
+] as const;
+
+const CATALOG_SHAPE_REMINDER = {
+  flow: {
+    id: "accept-welcome-panel",
+    name: "Accept member + welcome panel",
+    enabled: true,
+    nodes: [
+      {
+        id: "slash",
+        kind: "event",
+        type: "custom_slash_command",
+        config: {
+          command_name: "member",
+          command_description: "Accept a member",
+          slash_options: [
+            {
+              name: "user",
+              type: "user",
+              description: "Member to accept",
+              required: true,
+            },
+            {
+              name: "house",
+              type: "string",
+              description: "House",
+              required: true,
+              choices: [
+                { name: "House One", value: "house_1" },
+                { name: "House Two", value: "house_2" },
+              ],
+            },
+          ],
+        },
+        position: { x: 40, y: 200 },
+      },
+      {
+        id: "if-h1",
+        kind: "condition",
+        type: "value_equals",
+        config: { left: "{house}", right: "house_1", case_insensitive: true },
+        position: { x: 320, y: 80 },
+      },
+      {
+        id: "role-h1",
+        kind: "action",
+        type: "roles_add_remove",
+        config: { add_role_ids: ["ROLE_SNOWFLAKE"], remove_role_ids: [] },
+        position: { x: 560, y: 80 },
+      },
+      {
+        id: "panel",
+        kind: "action",
+        type: "lore_panel_post",
+        config: {
+          panel_key: "FROM_SURFACE_PANELS_KEY",
+          channel_id: "",
+          ping_user: true,
+          ping_content: "{user}",
+          track_post: true,
+        },
+        position: { x: 800, y: 200 },
+      },
+    ],
+    edges: [
+      { from: "slash", to: "if-h1" },
+      { from: "if-h1", to: "role-h1", branch: "true" },
+      { from: "role-h1", to: "panel" },
+    ],
+  },
+} as const;
+
+function normalizeLiveNodes(raw: unknown): Array<Record<string, unknown>> {
+  if (!Array.isArray(raw)) return [];
+  const out: Array<Record<string, unknown>> = [];
+  for (const row of raw) {
+    if (!row || typeof row !== "object" || Array.isArray(row)) continue;
+    const n = row as Record<string, unknown>;
+    const type = String(n.type ?? "").trim();
+    const kind = String(n.kind ?? "").trim().toLowerCase();
+    if (!type || !["event", "condition", "action"].includes(kind)) continue;
+    const summary =
+      String(n.summary ?? n.label ?? n.help ?? type).trim() || type;
+    const entry: Record<string, unknown> = { kind, type, summary };
+    if (n.label != null && String(n.label).trim()) entry.label = String(n.label).trim();
+    if (n.help != null && String(n.help).trim()) entry.help = String(n.help).trim();
+    if (n.group != null && String(n.group).trim()) entry.group = String(n.group).trim();
+    if (n.config_hints && typeof n.config_hints === "object" && !Array.isArray(n.config_hints)) {
+      entry.config_hints = n.config_hints;
+    }
+    if (n.settings_intro != null && String(n.settings_intro).trim()) {
+      entry.settings_intro = String(n.settings_intro).trim();
+    }
+    out.push(entry);
+  }
+  return out;
+}
+
 export async function flowNodeCatalogHandler(
   args: unknown,
-  _client: StagehandClient
+  client: StagehandClient
 ): Promise<ToolResult> {
   try {
     const a = CatalogSchema.parse(args ?? {});
-    const nodes = catalogByKind(a.kind);
+    let nodes = catalogByKind(a.kind);
+    let source: "live" | "local_fallback" = "local_fallback";
+    let version: string | null = null;
+    try {
+      const query: Record<string, string> = {};
+      if (a.kind) query.kind = a.kind;
+      const live = await client.getJson<{
+        version?: string;
+        nodes?: unknown;
+        count?: number;
+      }>("/v1/stagehand/live/flows/node-catalog", query);
+      const liveNodes = normalizeLiveNodes(live?.nodes);
+      if (liveNodes.length > 0) {
+        nodes = liveNodes as typeof nodes;
+        source = "live";
+        version = live?.version != null ? String(live.version) : null;
+      }
+    } catch {
+      /* offline / bot down — keep local mirror */
+    }
     return okJson({
       kind_filter: a.kind || null,
       count: nodes.length,
       nodes,
-      shape_reminder: {
-        flow: {
-          id: "stable_id",
-          name: "Display name",
-          enabled: true,
-          nodes: [
-            {
-              id: "evt-1",
-              kind: "event",
-              type: "custom_slash_command",
-              config: {},
-              position: { x: 80, y: 160 },
-            },
-            {
-              id: "act-1",
-              kind: "action",
-              type: "dm",
-              config: { message: "Hello {user}" },
-              position: { x: 420, y: 160 },
-            },
-          ],
-          edges: [{ from: "evt-1", to: "act-1" }],
-        },
-      },
+      source,
+      version,
+      tips: [...CATALOG_TIPS],
+      shape_reminder: CATALOG_SHAPE_REMINDER,
       docs: "https://stagehand.quest/docs",
     });
   } catch (e) {

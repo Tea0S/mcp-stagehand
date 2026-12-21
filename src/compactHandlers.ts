@@ -1,0 +1,346 @@
+import type { StagehandClient } from "./client.js";
+import { toolHandlers } from "./toolHandlers.js";
+import { diceResultEmbedHelpHandler } from "./tools/diceResultEmbed.js";
+import { errText, okJson, type ToolHandler, type ToolResult } from "./tools/types.js";
+
+function asRecord(args: unknown): Record<string, unknown> {
+  if (!args || typeof args !== "object" || Array.isArray(args)) return {};
+  return args as Record<string, unknown>;
+}
+
+function mergeArgs(args: unknown): Record<string, unknown> {
+  const top = asRecord(args);
+  const inner = asRecord(top.args);
+  return { ...top, ...inner };
+}
+
+function pick(map: Record<string, string>, key: string): string | null {
+  const raw = key.trim();
+  if (!raw) return null;
+  return map[raw] || map[raw.replace(/^stagehand_/, "")] || null;
+}
+
+async function dispatch(
+  map: Record<string, string>,
+  keyName: "action" | "op",
+  args: unknown,
+  client: StagehandClient
+): Promise<ToolResult> {
+  const merged = mergeArgs(args);
+  const key = String(merged[keyName] || "").trim();
+  const toolName = pick(map, key);
+  if (!toolName) {
+    return errText(`Unknown ${keyName} "${key}". Use one of: ${Object.keys(map).join(", ")}`);
+  }
+  const handler = toolHandlers[toolName];
+  if (!handler) return errText(`No handler for ${toolName}`);
+  return handler(merged, client);
+}
+
+const INDEX_ACTIONS: Record<string, string> = {
+  list: "stagehand_list_indexes",
+  upsert: "stagehand_index_upsert",
+  group_upsert: "stagehand_group_index_upsert",
+  layered_upsert: "stagehand_layered_index_upsert",
+  delete: "stagehand_index_delete",
+  group_delete: "stagehand_group_index_delete",
+  layered_delete: "stagehand_layered_index_delete",
+  refresh: "stagehand_index_refresh_all",
+  materialize_thumbs: "stagehand_index_materialize_thumbs",
+};
+
+const LORE_ACTIONS: Record<string, string> = {
+  panel_upsert: "stagehand_lore_panel_upsert",
+  panel_delete: "stagehand_lore_panel_delete",
+  snippet_upsert: "stagehand_lore_snippet_upsert",
+  snippet_delete: "stagehand_lore_snippet_delete",
+  carousel_upsert: "stagehand_lore_carousel_upsert",
+  carousel_delete: "stagehand_lore_carousel_delete",
+  selector_upsert: "stagehand_lore_selector_upsert",
+  selector_delete: "stagehand_lore_selector_delete",
+  export: "stagehand_lore_export",
+  import: "stagehand_lore_import",
+  validate_layout: "stagehand_lore_validate_layout",
+};
+
+const FLOW_ACTIONS: Record<string, string> = {
+  list: "stagehand_flows_list",
+  get: "stagehand_flow_get",
+  upsert: "stagehand_flow_upsert",
+  delete: "stagehand_flow_delete",
+  node_catalog: "stagehand_flow_node_catalog",
+};
+
+const FORM_ACTIONS: Record<string, string> = {
+  upsert: "stagehand_form_upsert",
+  delete: "stagehand_form_delete",
+  post_panel: "stagehand_forms_post_panel",
+  export: "stagehand_form_export",
+  import: "stagehand_form_import",
+};
+
+const MAILBOX_ACTIONS: Record<string, string> = {
+  upsert: "stagehand_mailbox_upsert",
+  delete: "stagehand_mailbox_delete",
+  refresh: "stagehand_mailbox_refresh",
+  opener_presets: "stagehand_mailbox_opener_presets",
+};
+
+const ROLE_ACTIONS: Record<string, string> = {
+  sync: "stagehand_roles_sync",
+  post_panel: "stagehand_roles_post_panel",
+};
+
+const CLAIM_ACTIONS: Record<string, string> = {
+  list: "stagehand_list_claims",
+  lookup: "stagehand_lookup_claim",
+  muse: "stagehand_muse_claims",
+  assign: "stagehand_claims_assign",
+  upsert: "stagehand_claims_upsert",
+  release: "stagehand_claims_release",
+  purge: "stagehand_claims_purge",
+  post: "stagehand_claims_post",
+  pool_settings: "stagehand_claims_pool_settings",
+};
+
+const DICE_ACTIONS: Record<string, string> = {
+  presets_live: "stagehand_dice_presets_live",
+  presets_post: "stagehand_dice_presets_post",
+  images_list: "stagehand_dice_images_list",
+  images_delete: "stagehand_dice_images_delete",
+};
+
+const DICE_LOCAL_ACTIONS = new Set(["result_embed", "embed_help", "custom_embed"]);
+
+export async function diceHandler(args: unknown, client: StagehandClient): Promise<ToolResult> {
+  const merged = mergeArgs(args);
+  const action = String(merged.action || "").trim();
+  if (DICE_LOCAL_ACTIONS.has(action)) {
+    return diceResultEmbedHelpHandler(merged);
+  }
+  const toolName = pick(DICE_ACTIONS, action);
+  if (!toolName) {
+    return errText(
+      `Unknown action "${action}". Use one of: ${Object.keys(DICE_ACTIONS).join(", ")}, result_embed.`
+    );
+  }
+  const handler = toolHandlers[toolName];
+  if (!handler) return errText(`No handler for ${toolName}`);
+  return handler(merged, client);
+}
+
+const LIVE_ACTIONS: Record<string, string> = {
+  calendar: "stagehand_calendar_live",
+  reputation: "stagehand_reputation_live",
+};
+
+const BIRTHDAY_ACTIONS: Record<string, string> = {
+  list: "stagehand_birthdays_list",
+  create: "stagehand_birthday_create",
+  patch: "stagehand_birthday_patch",
+  delete: "stagehand_birthday_delete",
+  settings: "stagehand_birthday_settings",
+};
+
+const MIA_ACTIONS: Record<string, string> = {
+  surface: "stagehand_mia_hiatus_surface",
+  migration_mode: "stagehand_mia_hiatus_migration_mode",
+  mia_enabled: "stagehand_mia_hiatus_mia_enabled",
+  hiatus_upsert: "stagehand_mia_hiatus_hiatus_upsert",
+  hiatus_end: "stagehand_mia_hiatus_hiatus_end",
+  mia_clear: "stagehand_mia_hiatus_mia_clear",
+  mia_mark: "stagehand_mia_hiatus_mia_mark",
+  policy_update: "stagehand_mia_hiatus_policy_update",
+  activity_touch: "stagehand_mia_hiatus_activity_touch",
+  events: "stagehand_mia_hiatus_events",
+  submit_config: "stagehand_mia_hiatus_submit_config",
+  post_staff_template: "stagehand_mia_hiatus_post_staff_template",
+};
+
+const CHALLENGE_ACTIONS: Record<string, string> = {
+  export: "stagehand_challenges_export",
+  import: "stagehand_challenges_import",
+  copy: "stagehand_challenges_copy",
+  post_finish: "stagehand_challenges_post_finish",
+};
+
+const IFTTT_ACTIONS: Record<string, string> = {
+  pending_list: "stagehand_ifttt_pending_list",
+  pending_cancel: "stagehand_ifttt_pending_cancel",
+};
+
+const UTILITY_ACTIONS: Record<string, string> = {
+  honeypot: "stagehand_verification_post_honeypot",
+  ticker_test: "stagehand_ticker_test_post",
+  scene_image_delete: "stagehand_scene_image_delete",
+  emoji_stats: "stagehand_emoji_stats",
+  emojis_delete: "stagehand_emojis_delete",
+};
+
+const DISCORD_OPS: Record<string, string> = {
+  capabilities: "stagehand_discord_bot_capabilities",
+  get_channel: "stagehand_discord_get_channel",
+  create_category: "stagehand_discord_create_category",
+  edit_category: "stagehand_discord_edit_category",
+  delete_category: "stagehand_discord_delete_category",
+  create_text_channel: "stagehand_discord_create_text_channel",
+  create_forum_channel: "stagehand_discord_create_forum_channel",
+  create_voice_channel: "stagehand_discord_create_voice_channel",
+  edit_channel: "stagehand_discord_edit_channel",
+  delete_channel: "stagehand_discord_delete_channel",
+  set_channel_permissions: "stagehand_discord_set_channel_permissions",
+  remove_channel_permissions: "stagehand_discord_remove_channel_permissions",
+  list_roles: "stagehand_discord_list_roles",
+  create_role: "stagehand_discord_create_role",
+  edit_role: "stagehand_discord_edit_role",
+  delete_role: "stagehand_discord_delete_role",
+  assign_role: "stagehand_discord_assign_role",
+  remove_role: "stagehand_discord_remove_role",
+  get_forum_channels: "stagehand_discord_get_forum_channels",
+  create_forum_post: "stagehand_discord_create_forum_post",
+  get_forum_post: "stagehand_discord_get_forum_post",
+  list_forum_threads: "stagehand_discord_list_forum_threads",
+  reply_to_forum: "stagehand_discord_reply_to_forum",
+  update_forum_post: "stagehand_discord_update_forum_post",
+  delete_forum_post: "stagehand_discord_delete_forum_post",
+  get_forum_tags: "stagehand_discord_get_forum_tags",
+  set_forum_tags: "stagehand_discord_set_forum_tags",
+  send: "stagehand_discord_send",
+  read_messages: "stagehand_discord_read_messages",
+  edit_message: "stagehand_discord_edit_message",
+  delete_message: "stagehand_discord_delete_message",
+  add_reaction: "stagehand_discord_add_reaction",
+  add_multiple_reactions: "stagehand_discord_add_multiple_reactions",
+  remove_reaction: "stagehand_discord_remove_reaction",
+  get_reaction_users: "stagehand_discord_get_reaction_users",
+  pin_message: "stagehand_discord_pin_message",
+  unpin_message: "stagehand_discord_unpin_message",
+  list_pinned_messages: "stagehand_discord_list_pinned_messages",
+  list_members: "stagehand_discord_list_members",
+  get_member: "stagehand_discord_get_member",
+  create_webhook: "stagehand_discord_create_webhook",
+  edit_webhook: "stagehand_discord_edit_webhook",
+  delete_webhook: "stagehand_discord_delete_webhook",
+  send_webhook_message: "stagehand_discord_send_webhook_message",
+};
+
+export async function catalogHandler(args: unknown, client: StagehandClient): Promise<ToolResult> {
+  const merged = mergeArgs(args);
+  if (merged.feature) {
+    return toolHandlers.stagehand_setup_requirements!(merged, client);
+  }
+  return toolHandlers.stagehand_capability_catalog!(merged, client);
+}
+
+export async function museDiceHandler(args: unknown, client: StagehandClient): Promise<ToolResult> {
+  try {
+    const a = mergeArgs(args);
+    const query: Record<string, string> = {};
+    if (a.muse_id) query.muse_id = String(a.muse_id);
+    if (a.query) query.query = String(a.query);
+    const data = await client.getJson("/v1/stagehand/user/muse-dice", query);
+    return okJson(data);
+  } catch (e) {
+    return errText(e instanceof Error ? e.message : String(e));
+  }
+}
+
+export async function packsHandler(args: unknown, client: StagehandClient): Promise<ToolResult> {
+  try {
+    const a = mergeArgs(args);
+    const query: Record<string, string> = {};
+    if (a.pack_id) query.pack_id = String(a.pack_id);
+    try {
+      query.guild_id = client.resolveGuildId(typeof a.guild_id === "string" ? a.guild_id : null);
+    } catch {
+      /* guild optional for official browse */
+    }
+    const data = await client.getJson("/v1/stagehand/catalog/packs", query);
+    return okJson(data);
+  } catch (e) {
+    return errText(e instanceof Error ? e.message : String(e));
+  }
+}
+
+export async function trackersHandler(args: unknown, client: StagehandClient): Promise<ToolResult> {
+  try {
+    const a = mergeArgs(args);
+    const action = String(a.action || "").trim();
+    const guildId = client.resolveGuildId(typeof a.guild_id === "string" ? a.guild_id : null);
+    const trackerId = String(a.tracker_id || a.id || "").trim();
+    if (action === "list") {
+      return okJson(await client.getJson(`/v1/stagehand/live/guilds/${guildId}/trackers`));
+    }
+    if (action === "settings") {
+      const body = asRecord(a.settings && typeof a.settings === "object" ? a.settings : a);
+      return okJson(
+        await client.patchJson(`/v1/stagehand/live/guilds/${guildId}/trackers/settings`, {
+          guild_id: guildId,
+          ...body,
+        })
+      );
+    }
+    if (action === "upsert") {
+      const body = asRecord(a.tracker && typeof a.tracker === "object" ? a.tracker : a);
+      if (trackerId) {
+        return okJson(
+          await client.patchJson(`/v1/stagehand/live/guilds/${guildId}/trackers/${encodeURIComponent(trackerId)}`, {
+            guild_id: guildId,
+            ...body,
+          })
+        );
+      }
+      return okJson(
+        await client.postJson(`/v1/stagehand/live/guilds/${guildId}/trackers`, {
+          guild_id: guildId,
+          ...body,
+        })
+      );
+    }
+    if (action === "delete") {
+      if (!trackerId) return errText("tracker_id required");
+      return okJson(
+        await client.deleteJson(`/v1/stagehand/live/guilds/${guildId}/trackers/${encodeURIComponent(trackerId)}`, {
+          query: { guild_id: guildId },
+        })
+      );
+    }
+    if (action === "meters") {
+      return okJson(await client.getJson(`/v1/stagehand/live/guilds/${guildId}/meters`));
+    }
+    if (action === "meter_upsert") {
+      const body = asRecord(a.meter && typeof a.meter === "object" ? a.meter : a);
+      return okJson(
+        await client.postJson(`/v1/stagehand/live/guilds/${guildId}/meters`, {
+          guild_id: guildId,
+          ...body,
+        })
+      );
+    }
+    return errText("Unknown action. Use list|upsert|delete|settings|meters|meter_upsert.");
+  } catch (e) {
+    return errText(e instanceof Error ? e.message : String(e));
+  }
+}
+
+export const compactHandlers: Record<string, ToolHandler> = {
+  stagehand_catalog: catalogHandler,
+  stagehand_indexes: (args, client) => dispatch(INDEX_ACTIONS, "action", args, client),
+  stagehand_lore: (args, client) => dispatch(LORE_ACTIONS, "action", args, client),
+  stagehand_flows: (args, client) => dispatch(FLOW_ACTIONS, "action", args, client),
+  stagehand_forms: (args, client) => dispatch(FORM_ACTIONS, "action", args, client),
+  stagehand_mailboxes: (args, client) => dispatch(MAILBOX_ACTIONS, "action", args, client),
+  stagehand_roles: (args, client) => dispatch(ROLE_ACTIONS, "action", args, client),
+  stagehand_claims: (args, client) => dispatch(CLAIM_ACTIONS, "action", args, client),
+  stagehand_dice: diceHandler,
+  stagehand_muse_dice: museDiceHandler,
+  stagehand_trackers: trackersHandler,
+  stagehand_packs: packsHandler,
+  stagehand_live: (args, client) => dispatch(LIVE_ACTIONS, "action", args, client),
+  stagehand_birthdays: (args, client) => dispatch(BIRTHDAY_ACTIONS, "action", args, client),
+  stagehand_mia_hiatus: (args, client) => dispatch(MIA_ACTIONS, "action", args, client),
+  stagehand_challenges: (args, client) => dispatch(CHALLENGE_ACTIONS, "action", args, client),
+  stagehand_ifttt: (args, client) => dispatch(IFTTT_ACTIONS, "action", args, client),
+  stagehand_utility: (args, client) => dispatch(UTILITY_ACTIONS, "action", args, client),
+  stagehand_discord: (args, client) => dispatch(DISCORD_OPS, "op", args, client),
+};

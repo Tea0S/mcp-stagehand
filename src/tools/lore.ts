@@ -44,7 +44,7 @@ export async function lorePanelUpsertHandler(
     return okJson({
       ...data,
       note:
-        "Panel config saved. If this panel has never been posted, run Discord /lore panel once (pick this panel and a channel). Existing posts were asked to refresh.",
+        "Panel config saved. If this panel has never been posted, run Discord /lore panel once (pick this panel by name and a channel). Existing posts were asked to refresh. Flow copies: action lore_panel_post with this panel_key and track_post true.",
       panel_key: key,
     });
   } catch (e) {
@@ -239,7 +239,11 @@ export async function loreCarouselUpsertHandler(
       actor_id: client.resolveActorId(a.actor_id),
       carousel_data: a.carousel_data,
     });
-    return okJson(data);
+    return okJson({
+      ...((data as object) || {}),
+      note:
+        "Carousel saved. Optional accessory_buttons use the same kinds as lore panels. Flow Builder lore_carousel_post can post tracked copies (keep track_post true so buttons survive restarts).",
+    });
   } catch (e) {
     return errText(e instanceof Error ? e.message : String(e));
   }

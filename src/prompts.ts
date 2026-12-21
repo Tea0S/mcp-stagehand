@@ -12,7 +12,9 @@ function setupPreamble(guild: string, feature: string): string[] {
     ``,
     `Rules:`,
     `- StageHand setup only — do NOT kick/ban, create Discord channels, or moderate.`,
-    `- Call stagehand_setup_requirements with feature="${feature === "Flow Builder" ? "flows" : feature.replace(/ /g, "_").toLowerCase()}" when unsure what to gather.`,
+    `- Call stagehand_catalog with feature="${feature === "Flow Builder" ? "flows" : feature.replace(/ /g, "_").toLowerCase()}" when unsure what to gather.`,
+    `- Tools are multiplexed (stagehand_flows, stagehand_claims, stagehand_discord, …). Pass action/op plus args.`,
+    `- Think StageHand 2.0 engines (Flows, Claims, Trackers, Calendar, Panels, Indexes) glued by Flows. Read the surface and reuse existing config before creating near-duplicates.`,
     `- Resolve the server with stagehand_list_guilds when the user gives a display name — do not ask for a guild snowflake first.`,
     `- Call stagehand_list_channels (and stagehand_list_emojis if needed) — never invent snowflakes.`,
     `- If images/art are needed and the user did not attach files, ASK for image_path or base64 before stagehand_upload_asset.`,
@@ -161,14 +163,16 @@ export function renderPrompt(
     const text = [
       ...setupPreamble(guild, "lore"),
       `1. stagehand_setup_requirements feature=lore.`,
-      `2. Pick panel_key` + (panelKey ? ` (${panelKey})` : " from the name") + `.`,
+      `2. Use display name "${panelName}"` +
+        (panelKey ? `; reuse existing _key ${panelKey} if updating` : " — generate a stable _key yourself; never ask the user for a panel id") +
+        `.`,
       imagePath
         ? `3. stagehand_upload_asset kind=lore_banner panel_key=… image_path="${imagePath}".`
         : `3. If they want a banner but no file — ASK; else skip.`,
-      `4. stagehand_lore_panel_upsert name="${panelName}"` +
+      `4. stagehand_lore_panel_upsert with name="${panelName}"` +
         (channelId ? ` channel_id="${channelId}"` : " (ask for channel if posting)") +
-        `.`,
-      `5. Tell user first Discord publish may need /lore panel once.`,
+        `. Put {user} in body text if a flow will personalize the copy.`,
+      `5. Primary Discord publish may need /lore panel once; flow copies use action lore_panel_post with track_post true.`,
     ].join("\n");
     return { description: desc, messages: [{ role: "user", content: { type: "text", text } }] };
   }
@@ -178,11 +182,14 @@ export function renderPrompt(
     const text = [
       ...setupPreamble(guild, "Flow Builder"),
       `Goal: ${goal}`,
-      `1. stagehand_setup_requirements feature=flows.`,
-      `2. stagehand_flow_node_catalog; stagehand_flows_list.`,
-      `3. Resolve channel/role ids via stagehand_list_channels.`,
-      `4. stagehand_flow_upsert with valid node types only.`,
-      `5. Confirm with stagehand_flow_get.`,
+      `1. stagehand_setup_requirements feature=flows (or stagehand_capability_catalog feature=flows).`,
+      `2. stagehand_flow_node_catalog (live StageHand types); stagehand_flows_list. Compose with engines already on this guild (claims, trackers, calendar, panels, dice presets) instead of inventing parallel config.`,
+      `3. Resolve channel/role ids via stagehand_list_channels / stagehand_list_roles.`,
+      `4. If posting a lore panel/carousel: stagehand_get_surface → match config.loreCarousels by display name → use _key/carousel_id in lore_panel_post / lore_carousel_post (track_post true).`,
+      `5. If slash command with user/house (or similar): custom_slash_command.slash_options; branch with value_equals on {option_name}; user option = trigger member, {invoker} = staff.`,
+      `6. If the flow uses claim nodes (assign/enter/release/lookup/generate/post_claim_list): configure pool with stagehand_claims_pool_settings first (defaults = one claim per muse, unique values; set claimsPerSubject=multiple for multi-claim).`,
+      `7. stagehand_flow_upsert with valid node types only (member_has_role, not has_role).`,
+      `8. Confirm with stagehand_flow_get.`,
     ].join("\n");
     return { description: desc, messages: [{ role: "user", content: { type: "text", text } }] };
   }
@@ -221,13 +228,16 @@ export function renderPrompt(
     const text = [
       ...setupPreamble(guild, "dice"),
       `1. stagehand_setup_requirements feature=dice.`,
-      `2. Ask for set_name / die types` +
+      `2. Read existing presets first: stagehand_get_surface (config.dicePresets / diceSets) AND stagehand_dice_presets_live.`,
+      `3. If the user asked to roll, post buttons, or set up dice for a character/sheet/muse: reuse a matching guild preset. Character sheets and muse cards copy those presets — do not mint a per-character, per-NPC, per-scene, or single-roll preset.`,
+      `4. Ask for set_name / die types only when creating a new reusable set` +
         (args.set_name ? ` (set: ${args.set_name})` : "") +
         (args.die_types ? ` (types: ${args.die_types})` : "") +
         `.`,
-      `3. If custom faces: ASK for one image per face; upload with stagehand_upload_asset kind=dice_face.`,
-      `4. stagehand_guild_update section=dice / diceSets / dicePresets as needed (merge_from_surface).`,
-      `5. Optional: stagehand_dice_presets_live to verify bot side.`,
+      `5. If custom faces: ASK for one image per face; upload with stagehand_upload_asset kind=dice_face.`,
+      `6. Write dice / diceSets / dicePresets only when nothing existing fits and the user asked for new reusable config (merge_from_surface).`,
+      `7. Custom roll embeds: stagehand_dice action=result_embed for variables + default template. Set button.format=custom and preset.result_embed (optional button.result_embed override). image_slot none|image|thumbnail only — no image URLs.`,
+      `8. To post preset buttons in Discord: resolve channel via stagehand_list_channels, then stagehand_dice_presets_post with the existing preset_name + channel_id.`,
     ].join("\n");
     return { description: desc, messages: [{ role: "user", content: { type: "text", text } }] };
   }
@@ -278,11 +288,14 @@ export function renderPrompt(
     const text = [
       ...setupPreamble(guild, "multi-feature setup"),
       `Requested features: ${goals.join(", ")}`,
+      `Plan as StageHand 2.0: map goals onto engines (Flows glue; Claims / Trackers / Calendar / Panels / Indexes world; Scenes / Dice / Reputation play). Reuse existing surface config.`,
+      `1. stagehand_capability_catalog — read the engines map, then per-feature checklists.`,
+      `2. stagehand_get_surface — reuse indexes, panels, flows, claim pools, trackers, dice presets.`,
       `For EACH feature:`,
-      `1. Map to a stagehand_setup_requirements feature enum and call it.`,
-      `2. Ask the user for every missing id/asset from the checklist.`,
-      `3. Upload assets, then write with the dedicated tools or guild_update.`,
-      `4. Verify with stagehand_get_surface / auth_check.`,
+      `3. stagehand_setup_requirements (or the matching catalog row).`,
+      `4. Ask the user for every missing id/asset from the checklist.`,
+      `5. Upload assets, then write with the dedicated tools or guild_update.`,
+      `6. Verify with stagehand_get_surface / auth_check.`,
       `Stop and ask rather than guessing Discord ids or inventing image URLs.`,
     ].join("\n");
     return { description: desc, messages: [{ role: "user", content: { type: "text", text } }] };
