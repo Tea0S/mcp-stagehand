@@ -29,6 +29,7 @@ StageHand is **configurable world engines, deployed by recipes, glued by Flows**
 - Read `stagehand_dice` `action=presets_live`, surface `config.dicePresets`, and `stagehand_muse_dice` first.
 - Character sheets and muse cards copy **guild** dice presets. Reuse or post that preset. Do **not** mint a per-character, per-NPC, per-scene, or single-roll preset when a matching one exists.
 - Create a new preset only when the user asked for a new reusable preset and nothing existing fits.
+- Custom roll embeds: `stagehand_dice` `action=result_embed` for formats, `{{variables}}`, default `result_embed`, and draft normalize. Set `format=custom` with preset `result_embed` (optional per-button override). Image slots are dice faces only (`none|image|thumbnail`) — no URLs.
 
 ## Good requests
 

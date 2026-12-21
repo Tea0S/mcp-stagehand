@@ -20,6 +20,17 @@ export const DICE_IMAGE_SLOTS = [
   { value: "thumbnail", label: "Thumbnail", description: "Dice faces as the embed thumbnail" },
 ] as const;
 
+export const DICE_THUMBNAIL_SIZES = ["large_responsive", "large", "medium_responsive", "medium", "small"] as const;
+
+/** Optional card output keys on result_embed (everything else stays an embed). */
+export const DICE_CARD_OPTIONS = {
+  render: '"container" → post a Components V2 card instead of an embed (omit for the classic embed)',
+  breakdown_collapsible:
+    'true | { label?: string (default "Roll breakdown"), expanded?: boolean } → fields that use {{rolls}} move into one collapsible item (implies the card). If no field uses {{rolls}}, the formula + rolls are collapsed instead.',
+  thumbnail_size: `${DICE_THUMBNAIL_SIZES.join(" | ")} → size of the dice-face thumbnail when image_slot is "thumbnail" (card only)`,
+  fallback: "If the card cannot be built or sent, the roll falls back to the classic embed automatically.",
+} as const;
+
 export const DICE_EMBED_VARIABLES = [
   { token: "{{button}}", key: "button", description: "Button label" },
   { token: "{{total}}", key: "total", description: "Numeric total (grand total for multi-dice)" },
@@ -155,6 +166,25 @@ export function normalizeResultEmbed(raw: unknown): {
   if (o.footer != null) out.footer = String(o.footer).slice(0, 2048);
   if (fields.length) out.fields = fields;
 
+  // Optional card output (Components V2). Only written when present.
+  if (String(o.render ?? "").trim().toLowerCase() === "container") out.render = "container";
+  const bc = o.breakdown_collapsible;
+  if (bc === true) {
+    out.breakdown_collapsible = { label: "Roll breakdown", expanded: false };
+  } else if (bc && typeof bc === "object" && !Array.isArray(bc)) {
+    const b = bc as Record<string, unknown>;
+    out.breakdown_collapsible = {
+      label: String(b.label ?? "").trim().slice(0, 100) || "Roll breakdown",
+      expanded: Boolean(b.expanded),
+    };
+  }
+  const sizeRaw = String(o.thumbnail_size ?? "").trim().toLowerCase();
+  if ((DICE_THUMBNAIL_SIZES as readonly string[]).includes(sizeRaw)) {
+    out.thumbnail_size = sizeRaw;
+  } else if (o.thumbnail_size != null) {
+    warnings.push(`unknown thumbnail_size "${String(o.thumbnail_size)}" — ignored (${DICE_THUMBNAIL_SIZES.join("|")})`);
+  }
+
   const hasText =
     Boolean(String(out.title ?? "").trim()) ||
     Boolean(String(out.description ?? "").trim()) ||
@@ -174,6 +204,7 @@ function helpPayload(extra?: Record<string, unknown>) {
     formats: DICE_RESULT_FORMATS,
     image_slots: DICE_IMAGE_SLOTS,
     variables: DICE_EMBED_VARIABLES,
+    card_options: DICE_CARD_OPTIONS,
     default_result_embed: DEFAULT_RESULT_EMBED,
     example_preset: EXAMPLE_CUSTOM_PRESET,
     resolve_order: ["button.result_embed", "preset.result_embed", "built-in default"],

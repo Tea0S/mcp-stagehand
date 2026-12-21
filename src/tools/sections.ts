@@ -139,10 +139,13 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
     write_via: ["stagehand_guild_update(section=sceneSetup)", "stagehand_upload_asset(kind=scene_image)"],
     required_ids: ["guild_id"],
     required_assets: [],
-    optional: ["end_image", "current_day_image", "preset images", "scene category/channel settings"],
+    optional: ["end_image", "current_day_image", "preset images", "scene category/channel settings", "open.header_card"],
     ask_user_if_missing: ["Scene category or channel preferences", "Any end/day/preset images they want"],
     discord_first_publish_notes: [],
-    tips: ["Use scene_image upload with slot end_image|current_day_image|preset (+ preset_name)."],
+    tips: [
+      "Use scene_image upload with slot end_image|current_day_image|preset (+ preset_name).",
+      "open.header_card (off when absent) posts a card after the opener: {show_participants, notes, notes_label, expanded}; set null to turn off. The opener itself is unchanged.",
+    ],
   },
   tickets: {
     write_via: ["stagehand_guild_update(section=tickets)"],
@@ -151,7 +154,10 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
     optional: ["panel channel", "support roles", "open message templates"],
     ask_user_if_missing: ["Ticket category channel", "Staff role(s)", "Where the ticket panel should live"],
     discord_first_publish_notes: [],
-    tips: ["Read surface tickets config first and merge; ask for every snowflake."],
+    tips: [
+      "Read surface tickets config first and merge; ask for every snowflake.",
+      "Optional per-preset card header: presets.<id>.header_extras = {details: {label?: string, expanded?: boolean}} (or true). New tickets get a V2 card: same Add people / Close / Approve / Reject buttons, intake answers in a collapsible. Omit or null = classic embed. Falls back to the embed automatically if the card cannot be posted.",
+    ],
   },
   info_display: {
     write_via: ["stagehand_guild_update(section=infoDisplay)"],
@@ -232,10 +238,12 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
     write_via: ["stagehand_guild_update(section=reputation)", "stagehand_reputation_live"],
     required_ids: ["guild_id"],
     required_assets: [],
-    optional: ["tiers", "muse scopes"],
+    optional: ["tiers", "muse scopes", "display.history_collapsible"],
     ask_user_if_missing: ["How reputation should work (tiers, visible where)"],
     discord_first_publish_notes: [],
-    tips: [],
+    tips: [
+      'Opt-in: display.history_collapsible "on" posts linked reputation cards as a Components V2 card with recent activity in a collapsed section. Turning it off recreates the card as a classic embed on the next refresh.',
+    ],
   },
   calendar: {
     write_via: ["stagehand_guild_update(section=calendarSetup)", "stagehand_calendar_live"],
