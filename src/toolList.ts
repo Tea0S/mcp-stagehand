@@ -279,7 +279,13 @@ const _rawToolList: Tool[] = [
   {
     name: "stagehand_lore_panel_upsert",
     description:
-      "Create/update lore panel by display name (panel_data.name). First Discord publish may still need /lore panel once. Flow copies use Flow Builder action lore_panel_post. Ask for banner image if user wants art. Never ask users for panel ids — use _key from surface or generate one.",
+      "Create/update lore panel by display name (panel_data.name). First Discord publish may still need /lore panel once. Flow copies use Flow Builder action lore_panel_post. Ask for banner image if user wants art. Never ask users for panel ids — use _key from surface or generate one. " +
+      "Layout extras (all optional, additive): layout_sequence is an ordered list of {type: banner|block|media|button_row|separator, slot}. " +
+      "COLLAPSIBLE GROUP = a layout_sequence entry {type:'collapsible', slot:N (unique), label, description?, expanded?, children:[{type: block|media|button_row|separator, slot}]} that wraps existing items in one collapsible (max 10 children, no nesting, no banner; each item belongs to one group; children disappear from the main stream; the entry's position is where the group shows). " +
+      "Block-level collapsible: block_type:'collapsible' with items:[{label, description?, expanded?, blocks:[text blocks]}]. " +
+      "Text block extras: accessory_thumbnail_size (large_responsive|large|medium_responsive|medium|small), accessory_kind:'overflow' + accessory_menu_id with top-level overflow_menus:{<id>:{groups:[{label?, actions:[button defs]}]}} (max 8 actions). " +
+      "Button defs accept id, lock ({roles:[roleId...], deny_message?} or {staff:true}), emoji, style, description. " +
+      "Always call stagehand_lore validate-layout (loreValidateLayout) after structural edits: 40 components / 4000 text chars per message; collapsibles flatten on bots without collapsible support.",
     inputSchema: {
       type: "object",
       properties: { ...guildIdProp, ...actorIdProp, panel_data: { type: "object" } },
@@ -370,7 +376,10 @@ const _rawToolList: Tool[] = [
   {
     name: "stagehand_form_upsert",
     description:
-      "Create/update a StageHand form workflow. Ask for fields, button labels, and button_channel_id. Then post panel.",
+      "Create/update a StageHand form workflow. Ask for fields, button labels, and button_channel_id. Then post panel. " +
+      "Modal step field types: short | paragraph | number | radio_group | checkbox_group | file | color. " +
+      "color = a color picker ({key, label, type:'color', required?, default?:'#RRGGBB'}); the answer is saved and exposed as '#RRGGBB' (older bots fall back to a hex text box). A modal step holds at most 5 fields. " +
+      "destination.review_extras (true | {sections?: boolean, label?: string, expanded?: boolean}) with staff_thread_review: staff review message becomes a card — same Accept/Reject/Open ticket buttons, answers in collapsibles per output section. Omit = classic message.",
     inputSchema: {
       type: "object",
       properties: { ...guildIdProp, ...actorIdProp, form: { type: "object" } },
@@ -561,6 +570,47 @@ const _rawToolList: Tool[] = [
         },
       },
       required: ["preset_name", "channel_id"],
+    },
+  },
+  {
+    name: "stagehand_muse_link_get",
+    description:
+      "Read one muse's per-server link: bound dice preset (dicePresetId) and per-button modifier overrides (modifiers, positional by preset button). Returns link: null when none exists.",
+    inputSchema: {
+      type: "object",
+      properties: { ...guildIdProp, muse_id: { type: "string", description: "Muse id (muse_id, not display name)" } },
+      required: ["muse_id"],
+    },
+  },
+  {
+    name: "stagehand_muse_link_set",
+    description:
+      "Set one muse's per-server dice overrides. modifiers is positional: index N overrides the bound preset's button N (null or \"\" keeps the preset's value; send [] to clear all overrides). Sending modifiers replaces the whole list, so read stagehand_muse_link_get first and send the full array. Fields not sent are kept.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...guildIdProp,
+        muse_id: { type: "string", description: "Muse id (muse_id, not display name)" },
+        modifiers: {
+          type: "array",
+          maxItems: 25,
+          items: { type: ["number", "string", "null"] },
+          description: "Per-button modifier overrides, e.g. [4, null, \"+2\"]",
+        },
+        dice_preset_id: { type: "string", description: "Guild dice preset this muse binds to" },
+        thread_id: { type: "string" },
+        attributes: {
+          type: "array",
+          maxItems: 8,
+          items: {
+            type: "object",
+            properties: { name: { type: "string" }, value: { type: "string" } },
+            required: ["name"],
+          },
+        },
+        merge: { type: "boolean", description: "Default true: keep fields not sent." },
+      },
+      required: ["muse_id"],
     },
   },
   {

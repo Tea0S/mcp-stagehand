@@ -106,6 +106,8 @@ const CLAIM_ACTIONS: Record<string, string> = {
 const DICE_ACTIONS: Record<string, string> = {
   presets_live: "stagehand_dice_presets_live",
   presets_post: "stagehand_dice_presets_post",
+  muse_link_get: "stagehand_muse_link_get",
+  muse_link_set: "stagehand_muse_link_set",
   images_list: "stagehand_dice_images_list",
   images_delete: "stagehand_dice_images_delete",
 };
@@ -323,11 +325,73 @@ export async function trackersHandler(args: unknown, client: StagehandClient): P
   }
 }
 
+const MUSE_TAG_ACTIONS = ["muse_tags", "muse_tag_create", "muse_tags_ensure", "muse_tag_update", "muse_tag_delete"];
+
+function tagNameList(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw.map((v) => String(v ?? "").trim()).filter(Boolean);
+  if (typeof raw === "string") return raw.split(/[|,\n;]+/).map((v) => v.trim()).filter(Boolean);
+  return [];
+}
+
+/** The server's MultiMuse muse tags — the list muse_tag_assign / prompt_create_muse tags / tag_filter use. */
+export async function museTagsHandler(args: unknown, client: StagehandClient): Promise<ToolResult> {
+  try {
+    const a = mergeArgs(args);
+    const action = String(a.action || "").trim();
+    const guildId = client.resolveGuildId(typeof a.guild_id === "string" ? a.guild_id : null);
+    const base = `/v1/stagehand/guilds/${guildId}/muse-tags`;
+    const slug = String(a.slug || a.label || a.name || "").trim();
+    if (action === "muse_tags") {
+      return okJson(await client.getJson(base, a.counts ? { counts: "true" } : undefined));
+    }
+    if (action === "muse_tags_ensure") {
+      const labels = tagNameList(a.labels ?? a.tags ?? a.names);
+      if (!labels.length) return errText("labels required (tag names to add if missing)");
+      return okJson(await client.postJson(`${base}/ensure`, { guild_id: guildId, labels }));
+    }
+    if (action === "muse_tag_create") {
+      const label = String(a.label || a.name || "").trim();
+      if (!label) return errText("label required");
+      return okJson(
+        await client.postJson(base, {
+          guild_id: guildId,
+          label,
+          ...(a.description !== undefined ? { description: String(a.description) } : {}),
+          ...(a.owner_can_self_assign !== undefined ? { owner_can_self_assign: Boolean(a.owner_can_self_assign) } : {}),
+        })
+      );
+    }
+    if (action === "muse_tag_update") {
+      if (!slug) return errText("slug (or label) required");
+      const body: Record<string, unknown> = { guild_id: guildId };
+      for (const key of ["label", "description", "owner_can_self_assign", "sort_order"]) {
+        if (a[key] !== undefined && !(key === "label" && !a.slug)) body[key] = a[key];
+      }
+      return okJson(await client.patchJson(`${base}/${encodeURIComponent(slug.toLowerCase())}`, body));
+    }
+    if (action === "muse_tag_delete") {
+      if (!slug) return errText("slug (or label) required");
+      return okJson(
+        await client.deleteJson(`${base}/${encodeURIComponent(slug.toLowerCase())}`, { query: { guild_id: guildId } })
+      );
+    }
+    return errText(`Unknown action. Use ${MUSE_TAG_ACTIONS.join("|")}.`);
+  } catch (e) {
+    return errText(e instanceof Error ? e.message : String(e));
+  }
+}
+
+export async function flowsHandler(args: unknown, client: StagehandClient): Promise<ToolResult> {
+  const action = String(mergeArgs(args).action || "").trim();
+  if (MUSE_TAG_ACTIONS.includes(action)) return museTagsHandler(args, client);
+  return dispatch(FLOW_ACTIONS, "action", args, client);
+}
+
 export const compactHandlers: Record<string, ToolHandler> = {
   stagehand_catalog: catalogHandler,
   stagehand_indexes: (args, client) => dispatch(INDEX_ACTIONS, "action", args, client),
   stagehand_lore: (args, client) => dispatch(LORE_ACTIONS, "action", args, client),
-  stagehand_flows: (args, client) => dispatch(FLOW_ACTIONS, "action", args, client),
+  stagehand_flows: flowsHandler,
   stagehand_forms: (args, client) => dispatch(FORM_ACTIONS, "action", args, client),
   stagehand_mailboxes: (args, client) => dispatch(MAILBOX_ACTIONS, "action", args, client),
   stagehand_roles: (args, client) => dispatch(ROLE_ACTIONS, "action", args, client),

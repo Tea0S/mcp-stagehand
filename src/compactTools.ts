@@ -93,7 +93,7 @@ export const compactToolList: Tool[] = [
   ),
   tool(
     "stagehand_flows",
-    "Flows engine (glue). action: list|get|upsert|delete|node_catalog. Compose with Claims/Trackers/Calendar/Panels/Dice.",
+    "Flows engine (glue). action: list|get|upsert|delete|node_catalog|muse_tags|muse_tags_ensure|muse_tag_create|muse_tag_update|muse_tag_delete. muse_tag* manage the server's MultiMuse muse tags (used by muse_tag_assign, prompt_create_muse tags, server_muse_pick tag_filter): muse_tags_ensure args.labels adds missing names before you save a Flow — never send staff to MultiMuse /server setup. Compose with Claims/Trackers/Calendar/Panels/Dice.",
     { ...guild, ...actor, action: { type: "string" }, flow_id: { type: "string" }, ...argsObj },
     ["action"]
   ),
@@ -123,11 +123,12 @@ export const compactToolList: Tool[] = [
   ),
   tool(
     "stagehand_dice",
-    "Dice play loop. action: presets_live|presets_post|images_list|images_delete|result_embed. result_embed returns custom format variables, default template, and optional normalize of args.result_embed. Read live presets and muse-card dice before creating a new preset.",
+    "Dice play loop. action: presets_live|presets_post|muse_link_get|muse_link_set|images_list|images_delete|result_embed. result_embed returns custom format variables, default template, and optional normalize of args.result_embed. Read live presets and muse-card dice before creating a new preset. Per-muse modifier overrides: muse_link_get (muse_id) reads the server link; muse_link_set (muse_id + modifiers, optional dice_preset_id) writes it. modifiers is positional, index N overrides the bound preset's button N (null keeps the preset's own value, [] clears all overrides). Prefer this over rebuilding a character's buttons.",
     {
       ...guild,
       ...actor,
       action: { type: "string" },
+      muse_id: { type: "string", description: "For muse_link_get / muse_link_set." },
       preset_name: { type: "string" },
       channel_id: { type: "string" },
       dice_set: { type: "string" },
@@ -137,7 +138,7 @@ export const compactToolList: Tool[] = [
   ),
   tool(
     "stagehand_muse_dice",
-    "Read the signed-in user's muse-card / character-sheet dice. Reuse those presets instead of minting a one-off. Optional muse_id or name query.",
+    "Read the signed-in user's muse-card / character-sheet dice. Reuse those presets instead of minting a one-off. Optional muse_id or name query. To change a muse's modifiers on a server, use stagehand_dice action=muse_link_set instead of rebuilding buttons.",
     { muse_id: { type: "string" }, query: { type: "string" }, ...actor },
     undefined,
     true

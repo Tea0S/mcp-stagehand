@@ -34,6 +34,8 @@ import {
   listClaimsHandler,
   lookupClaimHandler,
   museClaimsHandler,
+  museLinkGetHandler,
+  museLinkSetHandler,
   reputationLiveHandler,
 } from "./tools/extras.js";
 import {
@@ -225,6 +227,8 @@ export const toolHandlers: Record<string, Handler> = {
 
   stagehand_dice_presets_live: dicePresetsLiveHandler,
   stagehand_dice_presets_post: dicePresetsPostHandler,
+  stagehand_muse_link_get: museLinkGetHandler,
+  stagehand_muse_link_set: museLinkSetHandler,
   stagehand_calendar_live: calendarLiveHandler,
   stagehand_reputation_live: reputationLiveHandler,
   stagehand_list_claims: listClaimsHandler,

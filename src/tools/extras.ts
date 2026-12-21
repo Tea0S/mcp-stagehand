@@ -469,6 +469,12 @@ const ClaimsPoolSettingsSchema = z.object({
       subjectType: z.enum(["muse", "player", "custom"]).optional(),
       allowClaimEditing: z.boolean().optional(),
       allowClaimRelease: z.boolean().optional(),
+      directoryDisplay: z.enum(["text", "gallery", "both"]).optional(),
+      galleryFieldKey: z.string().optional(),
+      directoryGroupBy: z.enum(["subject", "party"]).optional(),
+      directorySortBy: z.string().optional(),
+      /** "collapsible" = text directory as V2 cards, one collapsed group per muse; "" = plain text. */
+      directoryGroups: z.enum(["", "collapsible"]).optional(),
       fieldSchema: z
         .array(
           z.object({
@@ -546,6 +552,89 @@ export async function museClaimsHandler(
     const data = await client.getJson(
       `/v1/stagehand/live/guilds/${guildId}/claims/muse/${encodeURIComponent(a.muse_id)}`,
       q
+    );
+    return okJson(data);
+  } catch (e) {
+    return errText(e instanceof Error ? e.message : String(e));
+  }
+}
+
+const MuseLinkGetSchema = z.object({
+  guild_id: z.string().optional(),
+  muse_id: z.string().min(1),
+});
+
+/** Read a muse's per-server link: dice preset binding + per-button modifier overrides. */
+export async function museLinkGetHandler(
+  args: unknown,
+  client: StagehandClient
+): Promise<ToolResult> {
+  try {
+    const a = MuseLinkGetSchema.parse(args);
+    const guildId = client.resolveGuildId(a.guild_id);
+    try {
+      const data = await client.getJson(
+        `/v1/stagehand/live/guilds/${guildId}/muse-links/${encodeURIComponent(a.muse_id)}`
+      );
+      return okJson(data);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      if (msg.includes("StageHand API 404")) {
+        return okJson({
+          guildId,
+          museId: a.muse_id,
+          link: null,
+          missing: true,
+        });
+      }
+      throw e;
+    }
+  } catch (e) {
+    return errText(e instanceof Error ? e.message : String(e));
+  }
+}
+
+const MuseLinkModifier = z.union([z.number(), z.string(), z.null()]);
+
+const MuseLinkSetSchema = z.object({
+  guild_id: z.string().optional(),
+  muse_id: z.string().min(1),
+  dice_preset_id: z.string().optional(),
+  thread_id: z.string().optional(),
+  modifiers: z.array(MuseLinkModifier).max(25).optional(),
+  attributes: z
+    .array(z.object({ name: z.string(), value: z.string().optional() }))
+    .max(8)
+    .optional(),
+  merge: z.boolean().optional(),
+});
+
+/**
+ * Set a muse's per-server link. `modifiers` is positional: index N overrides the preset's
+ * button N (null/"" keeps the preset's own modifier). Sending `modifiers` replaces the whole
+ * list; an empty array clears all overrides. Fields not sent are kept (merge defaults to true).
+ */
+export async function museLinkSetHandler(
+  args: unknown,
+  client: StagehandClient
+): Promise<ToolResult> {
+  try {
+    const a = MuseLinkSetSchema.parse(args);
+    const guildId = client.resolveGuildId(a.guild_id);
+    const body: Record<string, unknown> = {};
+    if (a.dice_preset_id !== undefined) body.dicePresetId = a.dice_preset_id;
+    if (a.thread_id !== undefined) body.threadId = a.thread_id;
+    if (a.modifiers !== undefined) body.modifiers = a.modifiers;
+    if (a.attributes !== undefined) body.attributes = a.attributes;
+    if (a.merge !== undefined) body.merge = a.merge;
+    if (Object.keys(body).filter((k) => k !== "merge").length === 0) {
+      return errText(
+        "Nothing to set. Pass modifiers, dice_preset_id, thread_id, or attributes."
+      );
+    }
+    const data = await client.putJson(
+      `/v1/stagehand/live/guilds/${guildId}/muse-links/${encodeURIComponent(a.muse_id)}`,
+      body
     );
     return okJson(data);
   } catch (e) {
