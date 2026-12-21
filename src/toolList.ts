@@ -568,8 +568,52 @@ const _rawToolList: Tool[] = [
           type: "string",
           description: "Optional dice set override (defaults to the preset's dice_set)",
         },
+        modifiers: {
+          type: "object",
+          additionalProperties: { type: ["number", "string"] },
+          description:
+            "Per-post modifiers keyed by button label, e.g. {\"Strength\": 3, \"Magic\": \"+4\", \"Fate\": \"1d4\"}. Unnamed buttons keep the preset's value.",
+        },
+        label_prefix: { type: "string", description: "Prepended to every button label (e.g. character name)" },
+        bind_results_to_target: {
+          type: "boolean",
+          description: "When posting in a thread, keep roll results in that thread",
+        },
       },
       required: ["preset_name", "channel_id"],
+    },
+  },
+  {
+    name: "stagehand_dice_posted_list",
+    description:
+      "List dice-button messages StageHand has posted (newest first) with message_id, channel_id, preset, and each button's current label and modifier. Filter by channel_id (thread id works) or preset_name.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...guildIdProp,
+        channel_id: { type: "string", description: "Channel or thread snowflake" },
+        preset_name: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "stagehand_dice_posted_edit",
+    description:
+      "Change modifiers on an already-posted dice-button message in place. modifiers is keyed by button label; buttons not named keep their current modifier. Use stagehand_dice_posted_list to find message_id. Optional label_prefix (\"\" removes it).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...guildIdProp,
+        ...actorIdProp,
+        message_id: { type: "string", description: "Posted dice message snowflake" },
+        modifiers: {
+          type: "object",
+          additionalProperties: { type: ["number", "string"] },
+          description: "Button label → modifier, e.g. {\"Strength\": 3, \"Influence\": 0}",
+        },
+        label_prefix: { type: "string" },
+      },
+      required: ["message_id"],
     },
   },
   {

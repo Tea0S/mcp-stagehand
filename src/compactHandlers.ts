@@ -106,6 +106,8 @@ const CLAIM_ACTIONS: Record<string, string> = {
 const DICE_ACTIONS: Record<string, string> = {
   presets_live: "stagehand_dice_presets_live",
   presets_post: "stagehand_dice_presets_post",
+  posted_list: "stagehand_dice_posted_list",
+  posted_edit: "stagehand_dice_posted_edit",
   muse_link_get: "stagehand_muse_link_get",
   muse_link_set: "stagehand_muse_link_set",
   images_list: "stagehand_dice_images_list",

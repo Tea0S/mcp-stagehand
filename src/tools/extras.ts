@@ -152,12 +152,18 @@ export async function dicePresetsLiveHandler(
   }
 }
 
+/** `{ "Strength": 3, "Magic": "+4", "Fate": "1d4" }` — keyed by button label. */
+const DiceModifierMap = z.record(z.union([z.number(), z.string()]));
+
 const DicePresetsPostSchema = z.object({
   guild_id: z.string().optional(),
   actor_id: z.string().optional(),
   preset_name: z.string().min(1),
   channel_id: z.string().min(1),
   dice_set: z.string().optional(),
+  modifiers: DiceModifierMap.optional(),
+  label_prefix: z.string().max(50).optional(),
+  bind_results_to_target: z.boolean().optional(),
 });
 
 export async function dicePresetsPostHandler(
@@ -172,6 +178,63 @@ export async function dicePresetsPostHandler(
       preset_name: a.preset_name,
       channel_id: a.channel_id,
       ...(a.dice_set ? { dice_set: a.dice_set } : {}),
+      ...(a.modifiers ? { modifiers: a.modifiers } : {}),
+      ...(a.label_prefix !== undefined ? { label_prefix: a.label_prefix } : {}),
+      ...(a.bind_results_to_target ? { bind_results_to_target: true } : {}),
+    });
+    return okJson(data);
+  } catch (e) {
+    return errText(e instanceof Error ? e.message : String(e));
+  }
+}
+
+const DicePostedListSchema = z.object({
+  guild_id: z.string().optional(),
+  channel_id: z.string().optional(),
+  preset_name: z.string().optional(),
+});
+
+/** Posted dice-button messages (newest first) with their current labels and modifiers. */
+export async function dicePostedListHandler(
+  args: unknown,
+  client: StagehandClient
+): Promise<ToolResult> {
+  try {
+    const a = DicePostedListSchema.parse(args ?? {});
+    const query: Record<string, string> = { guild_id: client.resolveGuildId(a.guild_id) };
+    if (a.channel_id) query.channel_id = a.channel_id;
+    if (a.preset_name) query.preset_name = a.preset_name;
+    const data = await client.getJson("/v1/stagehand/dice/buttons/list", query);
+    return okJson(data);
+  } catch (e) {
+    return errText(e instanceof Error ? e.message : String(e));
+  }
+}
+
+const DicePostedEditSchema = z.object({
+  guild_id: z.string().optional(),
+  actor_id: z.string().optional(),
+  message_id: z.string().min(1),
+  modifiers: DiceModifierMap.optional(),
+  label_prefix: z.string().max(50).optional(),
+});
+
+/** Edit modifiers (by button label) and/or label prefix on an already-posted dice-button message. */
+export async function dicePostedEditHandler(
+  args: unknown,
+  client: StagehandClient
+): Promise<ToolResult> {
+  try {
+    const a = DicePostedEditSchema.parse(args);
+    if (!a.modifiers && a.label_prefix === undefined) {
+      return errText("Pass modifiers (label → modifier) and/or label_prefix.");
+    }
+    const data = await client.postJson("/v1/stagehand/dice/buttons/edit", {
+      guild_id: client.resolveGuildId(a.guild_id),
+      actor_id: client.resolveActorId(a.actor_id),
+      message_id: a.message_id,
+      ...(a.modifiers ? { modifiers: a.modifiers } : {}),
+      ...(a.label_prefix !== undefined ? { label_prefix: a.label_prefix } : {}),
     });
     return okJson(data);
   } catch (e) {

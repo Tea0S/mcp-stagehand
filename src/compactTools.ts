@@ -123,11 +123,22 @@ export const compactToolList: Tool[] = [
   ),
   tool(
     "stagehand_dice",
-    "Dice play loop. action: presets_live|presets_post|muse_link_get|muse_link_set|images_list|images_delete|result_embed. result_embed returns custom format variables, default template, and optional normalize of args.result_embed. Read live presets and muse-card dice before creating a new preset. Per-muse modifier overrides: muse_link_get (muse_id) reads the server link; muse_link_set (muse_id + modifiers, optional dice_preset_id) writes it. modifiers is positional, index N overrides the bound preset's button N (null keeps the preset's own value, [] clears all overrides). Prefer this over rebuilding a character's buttons.",
+    "Dice play loop. action: presets_live|presets_post|posted_list|posted_edit|muse_link_get|muse_link_set|images_list|images_delete|result_embed. " +
+      "Posted buttons carry their own modifiers: presets_post (preset_name + channel_id/thread id) accepts modifiers {\"Strength\": 3, \"Magic\": \"+4\", \"Fate\": \"1d4\"} keyed by button label, optional label_prefix, bind_results_to_target (rolls stay in that thread). " +
+      "To change an existing post: posted_list (optional channel_id/thread id) finds message_id and current modifiers, then posted_edit (message_id + modifiers and/or label_prefix); unnamed buttons keep their value. Never create a new preset just to change modifiers. " +
+      "muse_link_get/set only edit a MultiMuse card's server binding, not posted Discord buttons. " +
+      "result_embed returns custom format variables, default template, and optional normalize of args.result_embed. Read live presets before creating a new preset.",
     {
       ...guild,
       ...actor,
       action: { type: "string" },
+      message_id: { type: "string", description: "Posted dice message for posted_edit." },
+      modifiers: {
+        type: "object",
+        additionalProperties: { type: ["number", "string"] },
+        description: "Button label → modifier, e.g. {\"Strength\": 3, \"Influence\": 0}.",
+      },
+      label_prefix: { type: "string", description: "Prepended to every button label; \"\" removes it." },
       muse_id: { type: "string", description: "For muse_link_get / muse_link_set." },
       preset_name: { type: "string" },
       channel_id: { type: "string" },
@@ -138,7 +149,7 @@ export const compactToolList: Tool[] = [
   ),
   tool(
     "stagehand_muse_dice",
-    "Read the signed-in user's muse-card / character-sheet dice. Reuse those presets instead of minting a one-off. Optional muse_id or name query. To change a muse's modifiers on a server, use stagehand_dice action=muse_link_set instead of rebuilding buttons.",
+    "Read the signed-in user's muse-card / character-sheet dice. Reuse those presets instead of minting a one-off. Optional muse_id or name query. To change modifiers on dice buttons already posted in a thread, use stagehand_dice action=posted_edit.",
     { muse_id: { type: "string" }, query: { type: "string" }, ...actor },
     undefined,
     true

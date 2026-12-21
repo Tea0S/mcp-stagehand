@@ -21,6 +21,8 @@ import {
   challengesExportHandler,
   challengesImportHandler,
   challengesPostFinishHandler,
+  dicePostedEditHandler,
+  dicePostedListHandler,
   dicePresetsLiveHandler,
   dicePresetsPostHandler,
   iftttPendingCancelHandler,
@@ -227,6 +229,8 @@ export const toolHandlers: Record<string, Handler> = {
 
   stagehand_dice_presets_live: dicePresetsLiveHandler,
   stagehand_dice_presets_post: dicePresetsPostHandler,
+  stagehand_dice_posted_list: dicePostedListHandler,
+  stagehand_dice_posted_edit: dicePostedEditHandler,
   stagehand_muse_link_get: museLinkGetHandler,
   stagehand_muse_link_set: museLinkSetHandler,
   stagehand_calendar_live: calendarLiveHandler,
