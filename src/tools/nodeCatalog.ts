@@ -92,7 +92,8 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
   {
     kind: "event",
     type: "meter_activity",
-    summary: "In-character posts moved a Trackers meter (post rules on the meter)",
+    summary:
+      "In-character posts moved a Trackers meter (post rules on the meter). Vars: {meter_activity_steps} {meter_activity_rule} {meter_activity_rules} {meter_day_clock} {meter_day} (the day key the step counted on) {meter_day_ymd} (scene date as YYYYMMDD, else today); for day_clock scene rules also {meter_scene_date} {meter_scene_ymd} {meter_scene_thread_id}. Scene-clock rules fire once per muse per in-character date",
     config_hints: { meter_id: "optional", rule_id: "optional" },
   },
   {
