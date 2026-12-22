@@ -95,7 +95,8 @@ export const compactToolList: Tool[] = [
     "stagehand_flows",
     "Flows engine (glue). action: list|get|upsert|delete|node_catalog|card|muse_tags|muse_tags_ensure|muse_tag_create|muse_tag_update|muse_tag_delete. " +
       "card = local reference for custom Components V2 cards on channel_message / forum_thread_create (config.card): blocks heading|text|fields|meter|muses|spotlight|section|image|gallery|buttons|details|divider, show_if conditions, Variables, and starters (args.starter hunger_status|level_up|match_result|group_intro|announcement); pass args.card to check a draft. upsert warns about card problems. " +
-      "muse_tag* manage the server's MultiMuse muse tags (used by muse_tag_assign, prompt_create_muse tags, server_muse_pick tag_filter): muse_tags_ensure args.labels adds missing names before you save a Flow — never send staff to MultiMuse /server setup. Compose with Claims/Trackers/Calendar/Panels/Dice.",
+      "muse_tag* manage the server's MultiMuse muse tags (used by muse_tag_assign, prompt_create_muse tags, server_muse_pick tag_filter): muse_tags_ensure args.labels adds missing names before you save a Flow — never send staff to MultiMuse /server setup. Compose with Claims/Trackers/Calendar/Panels/Dice. " +
+      "Dice in Flows: the 'dice_rolled' event reacts to any roll (filters preset/button/outcome/source/meter_id; vars {roll_total} {roll_natural} {roll_rolls} {roll_outcome} {roll_label}, muse in {selected_muse_key}/{muse_id}); the 'dice_roll' action rolls mid-flow (inline dice + custom_outcomes ranges like {\"1-5\":\"Frenzy\",\"13+\":\"Sated\"}, or preset+button) and posts in the trigger thread, then branch with a Value equals check on {roll_outcome}.",
     { ...guild, ...actor, action: { type: "string" }, flow_id: { type: "string" }, ...argsObj },
     ["action"]
   ),
@@ -129,7 +130,8 @@ export const compactToolList: Tool[] = [
       "Posted buttons carry their own modifiers: presets_post (preset_name + channel_id/thread id) accepts modifiers {\"Strength\": 3, \"Magic\": \"+4\", \"Fate\": \"1d4\"} keyed by button label, optional label_prefix, bind_results_to_target (rolls stay in that thread). " +
       "To change an existing post: posted_list (optional channel_id/thread id) finds message_id and current modifiers, then posted_edit (message_id + modifiers and/or label_prefix); unnamed buttons keep their value. Never create a new preset just to change modifiers. " +
       "muse_link_get/set only edit a MultiMuse card's server binding, not posted Discord buttons. " +
-      "result_embed returns custom format variables, default template, and optional normalize of args.result_embed. Read live presets before creating a new preset.",
+      "result_embed returns custom format variables, default template, and optional normalize of args.result_embed. Read live presets before creating a new preset. " +
+      "Build dice once here, then reuse a preset button on a meter's living card (stagehand_trackers meter_upsert card.actions kind \"dice\" with dice_preset + dice_button) or inside a Flow (dice_roll action with preset + button; dice_rolled event) — no separate posted preset needed.",
     {
       ...guild,
       ...actor,
@@ -161,7 +163,7 @@ export const compactToolList: Tool[] = [
     "Trackers engine. action: list|upsert|delete|settings|meters|meter_upsert|meter_subject_get|meter_subject_upsert. Live bot APIs; may be guild-gated. " +
       "meter_subject_get (meter_id, muse_id) reads one muse's meter values, change history and living-card message ids. " +
       "meter_subject_upsert (meter_id, muse_id; optional label, values = set exact numbers, adjust = deltas, publish_card, pin, thread_id) adds a muse at the meter's field defaults, changes values, and with publish_card/pin posts or refreshes that muse's living card — the same Discord message each time (it lives in the muse's linked thread unless thread_id is given; pin implies publish_card and needs Manage Messages). Always pass muse_id, never a display name. " +
-      "A meter's card (card.body template, card.actions = buttons that start a Flow with the 'Meter card button' event, owner_only) is set through meter_upsert with skipIfExists=false.",
+      "A meter's card (card.body template, card.actions, owner_only) is set through meter_upsert with skipIfExists=false. card.actions buttons are either flow buttons ({id,label,flow_id}) that start a Flow with the 'Meter card button' event, or dice buttons that roll in the muse's thread. Prefer pointing a dice button at a Dice-tab preset ({id,label,kind:\"dice\",dice_preset,dice_button,flow_id?}; read stagehand_dice presets_live for keys and button labels) — the preset's dice, modifier, outcomes and result look are read live on every press. Inline form: {id,label,kind:\"dice\",dice_notation,modifier?,custom_outcomes?,dice_format?,dice_result_embed?,face_weights?,flow_id?}. custom_outcomes keys are totals or ranges ({\"1-5\":\"Frenzy\",\"13+\":\"Sated\"}). A dice button with flow_id then runs that Flow with {roll_total} {roll_natural} {roll_rolls} {roll_outcome} {roll_formula}; without flow_id the roll fires the 'Dice rolled' flow event (source meter_card, filter by meter_id). Flows can also roll mid-run with the dice_roll action.",
     {
       ...guild,
       ...actor,

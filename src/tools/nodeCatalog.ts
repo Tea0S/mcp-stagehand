@@ -97,6 +97,19 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
   },
   {
     kind: "event",
+    type: "dice_rolled",
+    summary:
+      "A die was rolled (preset button, panel/card dice button, /r; not rolls made by a flow's own dice_roll step). Vars: {roll_total} {roll_natural} {roll_rolls} {roll_outcome} {roll_label} {roll_preset} {roll_source} {roll_channel_id} {roll_thread_id}; the muse is {selected_muse_key}/{muse_id} when known",
+    config_hints: {
+      preset: "optional dice preset key",
+      button: "optional button label",
+      outcome: "optional exact outcome text",
+      source: "optional preset | panel | command | meter_card",
+      meter_id: "optional (meter-card rolls)",
+    },
+  },
+  {
+    kind: "event",
     type: "custom_slash_command",
     summary: "Custom guild slash command (/namespace subcommand)",
     config_hints: {
@@ -219,6 +232,24 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
     kind: "action",
     type: "dice_post_preset",
     summary: "Post Dice preset buttons",
+  },
+  {
+    kind: "action",
+    type: "dice_roll",
+    summary:
+      "Roll dice in the flow (inline or a Dice preset button); result kept as {roll_total} {roll_natural} {roll_rolls} {roll_outcome} {roll_formula} {roll_state}",
+    config_hints: {
+      dice: "notation e.g. 1d20 (inline) — or use preset + button",
+      modifier: "optional number or dice such as 1d4",
+      label: "optional name shown on the result",
+      custom_outcomes: 'optional {"7":"text","1-5":"text","13+":"text"} (ranges allowed)',
+      preset: "Dice-tab preset key (preferred; supplies dice/modifier/outcomes/format live)",
+      button: "preset button label or 0-based index (blank = the preset's only button)",
+      format: "embed | medium | simple | custom",
+      post: "true (default) posts the result; false rolls silently",
+      channel: "trigger (default) | results | channel id",
+      store_as: "optional extra variable prefix",
+    },
   },
   {
     kind: "action",
