@@ -2,6 +2,7 @@ import type { StagehandClient } from "./client.js";
 import { toolHandlers } from "./toolHandlers.js";
 import { diceResultEmbedHelpHandler } from "./tools/diceResultEmbed.js";
 import { flowCardHelpHandler } from "./tools/flowCard.js";
+import { packSystemsHandler } from "./tools/packSystems.js";
 import { errText, okJson, type ToolHandler, type ToolResult } from "./tools/types.js";
 
 function asRecord(args: unknown): Record<string, unknown> {
@@ -253,6 +254,8 @@ export async function museDiceHandler(args: unknown, client: StagehandClient): P
 export async function packsHandler(args: unknown, client: StagehandClient): Promise<ToolResult> {
   try {
     const a = mergeArgs(args);
+    const action = String(a.action || "").trim();
+    if (action && action !== "browse") return await packSystemsHandler(a, client);
     const query: Record<string, string> = {};
     if (a.pack_id) query.pack_id = String(a.pack_id);
     try {

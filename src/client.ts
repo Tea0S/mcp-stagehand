@@ -1,4 +1,5 @@
 import type { StagehandConfig } from "./config.js";
+import { parseJsonKeepSnowflakes } from "./json.js";
 import { redactSecrets } from "./security.js";
 
 export class StagehandApiError extends Error {
@@ -256,7 +257,7 @@ export class StagehandClient {
     }
     if (!text) return {} as T;
     try {
-      return JSON.parse(text) as T;
+      return parseJsonKeepSnowflakes<T>(text);
     } catch {
       throw new StagehandApiError(
         this.safeMessage(res.status, `Invalid JSON: ${text.slice(0, 200)}`),

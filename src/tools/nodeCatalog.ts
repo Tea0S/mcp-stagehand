@@ -116,8 +116,14 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
       command_name: "required lowercase subcommand",
       command_description: "shown in Discord",
       slash_options:
-        "optional [{name,type,description,required,choices?}]; types: user|string|integer|boolean|channel|role|mentionable|number. A user option becomes the trigger member; staff runner is {invoker}. String choices expose {option_name}.",
+        "optional [{name,type,description,required,choices?,own_only?}]; types: user|string|integer|boolean|channel|role|mentionable|number|muse. A user option becomes the trigger member; staff runner is {invoker}. String choices expose {option_name}. A muse option is a native muse picker (autocomplete by display name, value = muse_id) that sets {selected_muse_key} {selected_muses} {muse_id}; own_only (default true) limits players to their own muses, Manage Server or the system's staff_role setting pick any.",
     },
+  },
+  {
+    kind: "event",
+    type: "subflow",
+    summary:
+      "Called by another Flow (never starts on its own). Shares the caller's Variables both ways — use for shared steps a slash command and a button both need.",
   },
   {
     kind: "event",
@@ -175,6 +181,12 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
     type: "thread_parent_forum",
     summary: "Thread is under this forum",
     config_hints: { forum_id: "forum snowflake" },
+  },
+  {
+    kind: "condition",
+    type: "list_overlap",
+    summary: "Two comma-separated lists share a value (case-insensitive), e.g. {thread_tag_ids} vs {setting_auto_tag_ids}",
+    config_hints: { left: "values (Variables ok)", right: "values (Variables ok)", empty_passes: "true = pass when right is empty" },
   },
   {
     kind: "condition",
@@ -249,6 +261,39 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
       post: "true (default) posts the result; false rolls silently",
       channel: "trigger (default) | results | channel id",
       store_as: "optional extra variable prefix",
+    },
+  },
+  {
+    kind: "action",
+    type: "table_lookup",
+    summary:
+      "Pick one band from a table (outcome charts, penalties by level, tier rates). Saves {<store_as>_id} _label _value _raw _natural _found _row_label and each band field as {<store_as>_<field>}",
+    config_hints: {
+      table_setting: "system tab setting key holding the table (preferred)",
+      table: "inline {rows?, min?, max?, natural?, bands:[{id,label,ranges,…fields}], default?}; ranges/fields may be {row: value}",
+      row: "row to read, e.g. {meter_tier}",
+      value: "number or math, e.g. {roll_natural} - {penalty_amount}",
+      natural: "optional raw die face; natural map wins",
+      store_as: "variable prefix (default table)",
+      defaults: "optional {field: text} saved first",
+      stop_if_missing: "true (default) ends the path when nothing matches",
+    },
+  },
+  {
+    kind: "action",
+    type: "run_flow",
+    summary: "Run another Flow (usually a 'Called by another Flow' one) here, sharing Variables both ways",
+    config_hints: { flow_id: "Flow id or name", vars: "optional {name: text} inputs" },
+  },
+  {
+    kind: "action",
+    type: "reply",
+    summary:
+      "One private reply to whoever ran the command/button; replaces the generic acknowledgement. {last_post_url} links the run's last public post",
+    config_hints: {
+      message: "reply text",
+      message_no_post: "optional text when the run posted nothing",
+      once: "true (default): only the first Reply in a run sends",
     },
   },
   {

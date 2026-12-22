@@ -177,10 +177,24 @@ export const compactToolList: Tool[] = [
   ),
   tool(
     "stagehand_packs",
-    "Browse official packs/recipes and this guild's pack library/surfaces. Does not apply packs — dashboard apply, then rebind channels/roles.",
-    { ...guild, pack_id: { type: "string" } },
-    undefined,
-    true
+    "Packs and system tabs. No action (or browse): official packs/recipes plus this guild's library and installed tabs (pack_id narrows). " +
+      "install_preview / upgrade_preview (pack_id): read-only plan — what would be added, kept (hand-built or edited pieces), turned off (retired old pieces), optionally rescaled, settings kept/added, command-root clashes. Never writes; staff apply in the dashboard and rebind channels/roles. " +
+      "systems: list system tabs with the Flows each owns (Flow list → pack stamp → shared command root, same as the bot) and their meters/trackers. " +
+      "system_get (surface_id): full tab — pages, widgets, settings with definitions and effective values, bound Flows/meters/trackers. " +
+      "system_upsert (surface: {id?, label, blurb?, icon?, accent?, jobs?, widgets?, commandRoot?}): create a custom tab (omit id) or edit one; widget types intro|heading|callout|stats|discordPreview|meter|tracker|claimsPool|flowActions|openEngine|systemHealth|systemSummary|systemRecords|settings|meterRoster|meterConfig, each with optional job (page id). " +
+      "system_settings (surface_id, settings: {key: value}): change tab settings Flows read as {setting_<key>}; validated against the pack's definitions (channel/role/tag ids as digit strings, numbers clamped, tables as {bands:[…]} JSON, choices from the list). " +
+      "system_bind (surface_id, flow_ids?, meter_ids?, tracker_names?, remove?): put Flows on the tab's Flow list (one tab owns each Flow, so it reads that tab's settings) and meters/trackers on its records. system_remove (surface_id): drop the tab only. " +
+      "export (surface_id, version?): stagehand_engines_pack_v1 JSON built from live config — member Flows, meters (definitions, never muse values), trackers, tab layout and settings as defaults — with Discord ids stripped. " +
+      "library_save (surface_id, pack_id?, version?, changelog?, draft?): create or update this server's library pack from the live tab (new version; installed tabs see Update available). " +
+      "Always pass Discord ids as strings.",
+    {
+      ...guild,
+      ...actor,
+      action: { type: "string" },
+      pack_id: { type: "string" },
+      surface_id: { type: "string", description: "System tab id, e.g. pack:hunger-neglect-clocks:hunger (see action=systems)." },
+      ...argsObj,
+    }
   ),
   tool(
     "stagehand_live",
