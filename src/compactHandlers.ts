@@ -322,7 +322,29 @@ export async function trackersHandler(args: unknown, client: StagehandClient): P
         })
       );
     }
-    return errText("Unknown action. Use list|upsert|delete|settings|meters|meter_upsert.");
+    if (action === "meter_subject_get" || action === "meter_subject_upsert") {
+      const meterId = String(a.meter_id || "").trim();
+      if (!meterId) return errText("meter_id required (see action=meters)");
+      const museId = String(a.muse_id || a.museId || a.subject || "").trim();
+      if (!museId) return errText("muse_id required (the MultiMuse muse id, not the display name)");
+      const base = `/v1/stagehand/live/guilds/${guildId}/meters/${encodeURIComponent(meterId)}/subjects`;
+      if (action === "meter_subject_get") {
+        return okJson(await client.getJson(`${base}/${encodeURIComponent(museId)}`));
+      }
+      const body: Record<string, unknown> = { museId, source: "mcp" };
+      if (typeof a.label === "string" && a.label.trim()) body.label = a.label.trim();
+      if (a.values && typeof a.values === "object") body.values = a.values;
+      if (a.adjust && typeof a.adjust === "object") body.adjust = a.adjust;
+      const publish = a.publish_card ?? a.publishCard;
+      if (publish !== undefined) body.publishCard = publish === true || publish === "true";
+      if (a.pin !== undefined) body.pin = a.pin === true || a.pin === "true";
+      const threadId = String(a.thread_id || a.threadId || "").trim();
+      if (threadId) body.threadId = threadId;
+      return okJson(await client.postJson(base, body));
+    }
+    return errText(
+      "Unknown action. Use list|upsert|delete|settings|meters|meter_upsert|meter_subject_get|meter_subject_upsert."
+    );
   } catch (e) {
     return errText(e instanceof Error ? e.message : String(e));
   }

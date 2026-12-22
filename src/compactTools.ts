@@ -158,8 +158,19 @@ export const compactToolList: Tool[] = [
   ),
   tool(
     "stagehand_trackers",
-    "Trackers engine. action: list|upsert|delete|settings|meters|meter_upsert. Live bot APIs; may be guild-gated.",
-    { ...guild, ...actor, action: { type: "string" }, tracker_id: { type: "string" }, ...argsObj },
+    "Trackers engine. action: list|upsert|delete|settings|meters|meter_upsert|meter_subject_get|meter_subject_upsert. Live bot APIs; may be guild-gated. " +
+      "meter_subject_get (meter_id, muse_id) reads one muse's meter values, change history and living-card message ids. " +
+      "meter_subject_upsert (meter_id, muse_id; optional label, values = set exact numbers, adjust = deltas, publish_card, pin, thread_id) adds a muse at the meter's field defaults, changes values, and with publish_card/pin posts or refreshes that muse's living card — the same Discord message each time (it lives in the muse's linked thread unless thread_id is given; pin implies publish_card and needs Manage Messages). Always pass muse_id, never a display name. " +
+      "A meter's card (card.body template, card.actions = buttons that start a Flow with the 'Meter card button' event, owner_only) is set through meter_upsert with skipIfExists=false.",
+    {
+      ...guild,
+      ...actor,
+      action: { type: "string" },
+      tracker_id: { type: "string" },
+      meter_id: { type: "string", description: "Meter id for meter_subject_get / meter_subject_upsert." },
+      muse_id: { type: "string", description: "MultiMuse muse id (identity key) for meter_subject_*." },
+      ...argsObj,
+    },
     ["action"]
   ),
   tool(
