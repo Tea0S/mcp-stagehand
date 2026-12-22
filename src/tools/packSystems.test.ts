@@ -5,10 +5,12 @@ import {
   applySettingsPatch,
   bindToSurface,
   buildPackFromSystem,
+  mergeSettingDefs,
   owningSurface,
   previewPackPlan,
   saveLibraryVersion,
   stripPackSnowflakes,
+  validateSettingDefs,
   type FlowRow,
   type SettingDef,
   type SurfaceRow,
@@ -143,6 +145,39 @@ describe("ownership and bindings", () => {
   });
 });
 
+describe("tab-declared settings", () => {
+  const table: SettingDef = {
+    key: "intensity",
+    label: "Intensity",
+    kind: "table",
+    default: '{"bands":[{"id":"1","label":"Idle","ranges":"1","letters":40}]}',
+    table: { fields: [{ key: "letters", label: "Letters", kind: "number" }], ranges: { label: "Intensity" } },
+  };
+
+  it("accepts a custom system's settings and rejects broken ones", () => {
+    assert.deepEqual(validateSettingDefs([table, { key: "alert_channel", label: "Alerts", kind: "channel" }]), []);
+    const errs = validateSettingDefs([
+      { key: "Bad Key", label: "x" },
+      { key: "dup", label: "A", kind: "number" },
+      { key: "dup", label: "B", kind: "number" },
+      { key: "t", label: "T", kind: "table", table: { fields: [{ key: "1st" }] } },
+      { key: "c", label: "C", kind: "choice", options: [] },
+    ]);
+    assert.equal(errs.length, 6);
+  });
+
+  it("merges the tab's own settings after the pack's, pack keys winning", () => {
+    const merged = mergeSettingDefs([{ key: "intensity", label: "Pack", kind: "number" }], [table, { key: "note", label: "Note", kind: "text" }]);
+    assert.deepEqual(merged.map((d) => [d.key, d.label]), [["intensity", "Pack"], ["note", "Note"]]);
+  });
+
+  it("validates settings patches against the tab's own definitions", () => {
+    const res = applySettingsPatch([table], undefined, { intensity: '{"bands":[{"id":"1","label":"Idle","ranges":"1","letters":20}]}' });
+    assert.deepEqual(res.errors, []);
+    assert.deepEqual(res.changed, ["intensity"]);
+  });
+});
+
 describe("export and library", () => {
   const surface: SurfaceRow = {
     id: "pack:hunger-neglect-clocks:hunger",
@@ -173,6 +208,27 @@ describe("export and library", () => {
     assert.equal(defs.bag_reduce, "3");
     assert.equal(defs.results_channel, "");
     assert.equal(stripped.surface.id, "hunger");
+  });
+
+  it("points post-rule tables on the exported tab at the new pack", () => {
+    const tiers = { setting: "tiers", row_field: "hunger_rate", column: "texts_per_hunger" };
+    const custom: SurfaceRow = { id: "custom:obsession-9f2c", label: "Obsession", widgets: [] };
+    const meter = {
+      id: "obsession",
+      activity: {
+        rules: [
+          { id: "letters", posts_per_step_table: { surface_id: custom.id, ...tiers } },
+          { id: "other", posts_per_step_table: { surface_id: "custom:else", ...tiers } },
+        ],
+      },
+    };
+    const fromCustom = buildPackFromSystem({ surface: custom, defs: [], flows: [], meters: [meter], trackers: [], packId: "guild-obsession", version: "1.0.0" }) as Record<string, any>;
+    assert.deepEqual(fromCustom.meters[0].activity.rules[0].posts_per_step_table, { ...tiers, pack_id: "guild-obsession" });
+    assert.equal(fromCustom.meters[0].activity.rules[1].posts_per_step_table.surface_id, "custom:else");
+
+    const hunger = { id: "hunger", activity: { rules: [{ id: "ic_texts", posts_per_step_table: { pack_id: "hunger-neglect-clocks", ...tiers } }] } };
+    const reshared = buildPackFromSystem({ surface, defs: [], flows: [], meters: [hunger], trackers: [], packId: "guild-hunger-neglect-clocks", version: "1.0.0" }) as Record<string, any>;
+    assert.equal(reshared.meters[0].activity.rules[0].posts_per_step_table.pack_id, "guild-hunger-neglect-clocks");
   });
 
   it("library versions add a head, then bump latest without dropping old versions", () => {

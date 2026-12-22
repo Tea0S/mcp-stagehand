@@ -21,6 +21,8 @@ export type SurfaceRow = Obj & {
   installedVersion?: string;
   commandRoot?: string;
   settings?: Record<string, string>;
+  /** Settings staff declared on the tab itself (custom tabs, or extras on a pack tab). */
+  settingDefs?: SettingDef[];
   widgets?: Obj[];
   jobs?: Obj[];
 };
@@ -226,6 +228,70 @@ export function effectiveSettings(defs: SettingDef[], current: Record<string, st
   return out;
 }
 
+/** The pack's declared settings plus the tab's own (`surface.settingDefs`); pack keys win. */
+export function mergeSettingDefs(packDefs: SettingDef[] | undefined, own: unknown): SettingDef[] {
+  const out = [...(packDefs || [])];
+  const seen = new Set(out.map((d) => d.key));
+  for (const d of Array.isArray(own) ? (own as SettingDef[]) : []) {
+    if (!d || typeof d !== "object" || seen.has(d.key)) continue;
+    seen.add(d.key);
+    out.push(d);
+  }
+  return out;
+}
+
+const TAB_SETTING_KINDS = new Set(["choice", "number", "text", "channel", "channels", "role", "roles", "dice", "table"]);
+const TABLE_COLUMN = /^[a-z][a-z0-9_]{0,31}$/;
+const MAX_TAB_SETTINGS = 24;
+
+/** Problems with settings declared on a tab (`settingDefs`); empty when they save cleanly. */
+export function validateSettingDefs(defs: unknown): string[] {
+  if (!Array.isArray(defs)) return ["settingDefs must be an array."];
+  const errors: string[] = [];
+  if (defs.length > MAX_TAB_SETTINGS) errors.push(`A tab can have up to ${MAX_TAB_SETTINGS} settings.`);
+  const seen = new Set<string>();
+  defs.forEach((raw, i) => {
+    const d = obj(raw);
+    const key = String(d.key ?? "");
+    const kind = String(d.kind ?? "choice");
+    if (!SETTING_KEY.test(key)) errors.push(`settingDefs[${i}]: key must match a-z, 0-9, _ (max 40).`);
+    else if (seen.has(key)) errors.push(`settingDefs[${i}]: duplicate key "${key}".`);
+    seen.add(key);
+    if (!String(d.label ?? "").trim()) errors.push(`settingDefs[${i}]: label required.`);
+    if (!TAB_SETTING_KINDS.has(kind)) errors.push(`settingDefs[${i}]: kind must be one of ${[...TAB_SETTING_KINDS].join(", ")}.`);
+    if (kind === "choice" && (!Array.isArray(d.options) || !d.options.length)) {
+      errors.push(`settingDefs[${i}]: choice needs options [{value,label}].`);
+    }
+    if (kind === "table") {
+      const fields = Array.isArray(obj(d.table).fields) ? (obj(d.table).fields as unknown[]) : [];
+      if (!fields.length) errors.push(`settingDefs[${i}]: table needs table.fields [{key,label,kind:"number"|"text"|"color"}].`);
+      if (fields.some((f) => !TABLE_COLUMN.test(String(obj(f).key ?? "")))) {
+        errors.push(`settingDefs[${i}]: table column keys start with a letter and use a-z, 0-9, _.`);
+      }
+      if (!obj(d.table).ranges) errors.push(`settingDefs[${i}]: table needs table.ranges {label} — rows match by their ranges.`);
+    }
+  });
+  return errors;
+}
+
+/**
+ * Meter post rules that read a table on the exported tab (by tab id, or by the pack that installed it)
+ * point at the new pack instead, so they find the tab the pack installs on another server.
+ */
+export function repointTableRefs(meter: Obj, surface: SurfaceRow, packId: string): Obj {
+  const activity = obj(meter.activity);
+  if (!Array.isArray(activity.rules)) return meter;
+  const source = clean(surface.packId);
+  const rules = (activity.rules as Obj[]).map((rule) => {
+    const spec = obj(rule.posts_per_step_table);
+    const onTab = String(spec.surface_id ?? "") === surface.id || (!spec.surface_id && source && clean(spec.pack_id) === source);
+    if (!onTab) return rule;
+    const { surface_id: _drop, ...rest } = spec;
+    return { ...rule, posts_per_step_table: { ...rest, pack_id: packId } };
+  });
+  return { ...meter, activity: { ...activity, rules } };
+}
+
 // ---------------------------------------------------------------------------
 // Layout + bindings
 // ---------------------------------------------------------------------------
@@ -388,7 +454,7 @@ export function buildPackFromSystem(input: {
     version: input.version,
     ...(input.changelog ? { changelog: input.changelog } : {}),
     flows: input.flows.map(flowSeed),
-    meters: input.meters.map(meterSeed),
+    meters: input.meters.map((m) => repointTableRefs(meterSeed(m), s, input.packId)),
     trackers: input.trackers.map(trackerSeed),
     surface: {
       id: String(s.id).replace(/^pack:[^:]+:/, "").replace(/^custom:/, "custom-") || "surface",
@@ -668,7 +734,7 @@ function libraryLatest(head: Obj): Obj | null {
   return published[published.length - 1] || versions[versions.length - 1] || null;
 }
 
-async function settingDefsFor(client: StagehandClient, state: GuildState, surface: SurfaceRow): Promise<SettingDef[]> {
+async function packSettingDefs(client: StagehandClient, state: GuildState, surface: SurfaceRow): Promise<SettingDef[]> {
   const packId = String(surface.packId || "").trim();
   if (!packId) return [];
   const lib = state.library.find((p) => String(p.id) === packId);
@@ -678,6 +744,10 @@ async function settingDefsFor(client: StagehandClient, state: GuildState, surfac
   }
   const row = await officialPack(client, packId);
   return Array.isArray(row?.settings) ? (row!.settings as SettingDef[]) : [];
+}
+
+async function settingDefsFor(client: StagehandClient, state: GuildState, surface: SurfaceRow): Promise<SettingDef[]> {
+  return mergeSettingDefs(await packSettingDefs(client, state, surface), surface.settingDefs);
 }
 
 async function writeSurfaces(client: StagehandClient, guildId: string, surfaces: SurfaceRow[]): Promise<unknown> {
@@ -791,6 +861,10 @@ export async function packSystemsHandler(a: Obj, client: StagehandClient): Promi
       const errs = validateWidgets(body.widgets);
       if (errs.length) return errText(errs.join("\n"));
     }
+    if (body.settingDefs !== undefined) {
+      const errs = validateSettingDefs(body.settingDefs);
+      if (errs.length) return errText(errs.join("\n"));
+    }
     const now = new Date().toISOString();
     if (!existing) {
       const label = String(body.label || "").trim();
@@ -804,6 +878,7 @@ export async function packSystemsHandler(a: Obj, client: StagehandClient): Promi
         ...(body.icon ? { icon: String(body.icon) } : {}),
         ...(body.accent ? { accent: String(body.accent) } : {}),
         ...(Array.isArray(body.jobs) ? { jobs: body.jobs as Obj[] } : {}),
+        ...(Array.isArray(body.settingDefs) && body.settingDefs.length ? { settingDefs: body.settingDefs as SettingDef[] } : {}),
         commandRoot: root,
         widgets: (body.widgets as Obj[]) || [],
         installedAt: now,
@@ -812,7 +887,7 @@ export async function packSystemsHandler(a: Obj, client: StagehandClient): Promi
       return okJson({ ok: true, created: true, system: row });
     }
     const patch: Obj = {};
-    for (const k of ["label", "blurb", "icon", "accent", "jobs", "widgets"]) if (body[k] !== undefined) patch[k] = body[k];
+    for (const k of ["label", "blurb", "icon", "accent", "jobs", "widgets", "settingDefs"]) if (body[k] !== undefined) patch[k] = body[k];
     if (body.commandRoot !== undefined) patch.commandRoot = clean(body.commandRoot);
     const layout = body.widgets !== undefined || body.jobs !== undefined;
     const row: SurfaceRow = {
