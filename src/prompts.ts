@@ -188,8 +188,9 @@ export function renderPrompt(
       `4. If posting a lore panel/carousel: stagehand_get_surface → match config.loreCarousels by display name → use _key/carousel_id in lore_panel_post / lore_carousel_post (track_post true).`,
       `5. If slash command with user/house (or similar): custom_slash_command.slash_options; branch with value_equals on {option_name}; user option = trigger member, {invoker} = staff.`,
       `6. If the flow uses claim nodes (assign/enter/release/lookup/generate/post_claim_list): configure pool with stagehand_claims_pool_settings first (defaults = one claim per muse, unique values; set claimsPerSubject=multiple for multi-claim).`,
-      `7. stagehand_flow_upsert with valid node types only (member_has_role, not has_role).`,
-      `8. Confirm with stagehand_flow_get.`,
+      `7. If the Flow posts a styled message (status card, level-up, result board): stagehand_flows action=card for blocks + starters, put it on channel_message / forum_thread_create config.card, and check it with args.card. Read meter values first with tracker_lookup ({meter_<field>}).`,
+      `8. stagehand_flow_upsert with valid node types only (member_has_role, not has_role). Fix any card warnings it returns.`,
+      `9. Confirm with stagehand_flow_get.`,
     ].join("\n");
     return { description: desc, messages: [{ role: "user", content: { type: "text", text } }] };
   }

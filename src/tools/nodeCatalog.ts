@@ -85,6 +85,18 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
   },
   {
     kind: "event",
+    type: "meter_button",
+    summary:
+      "Button on a Trackers meter's living card pressed (set the button's flow_id in the meter's card.actions). The card's muse is {selected_muse_key}/{selected_muses}/{muse_id}; {meter_<field>} are set",
+  },
+  {
+    kind: "event",
+    type: "meter_activity",
+    summary: "In-character posts moved a Trackers meter (post rules on the meter)",
+    config_hints: { meter_id: "optional", rule_id: "optional" },
+  },
+  {
+    kind: "event",
     type: "custom_slash_command",
     summary: "Custom guild slash command (/namespace subcommand)",
     config_hints: {
@@ -179,8 +191,12 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
   {
     kind: "action",
     type: "channel_message",
-    summary: "Send channel message or register reminder",
-    config_hints: { channel_id: "optional", message: "required" },
+    summary: "Send channel message (text, embed, or custom card) or register reminder",
+    config_hints: {
+      channel_id: "optional",
+      content: "required unless card is set",
+      card: "optional Components V2 card — see stagehand_flows action=card",
+    },
   },
   {
     kind: "action",
@@ -220,6 +236,11 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
     kind: "action",
     type: "forum_thread_create",
     summary: "Create forum thread",
+    config_hints: {
+      forum_id: "required",
+      content: "required unless card or embed is set",
+      card: "optional Components V2 first post — see stagehand_flows action=card",
+    },
   },
   {
     kind: "action",

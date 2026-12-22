@@ -10,6 +10,7 @@ export const SERVER_INSTRUCTIONS = [
   "Browse recipes with stagehand_packs. Apply packs in the dashboard, then rebind channels/roles.",
   "Dice: stagehand_dice action=presets_live, then stagehand_muse_dice for character-sheet buttons. Per-post modifiers: presets_post with modifiers {label: value}; change an existing post with posted_list → posted_edit. Never mint a new preset just to change modifiers. Reuse a match. Create a new preset only when the user asked for a new reusable one.",
   "Dice custom result embeds: stagehand_dice action=result_embed before writing format=custom / result_embed templates.",
+  "Flow cards (custom Components V2 posts — meters, stats, muse spotlight, link buttons, show_if): stagehand_flows action=card before writing config.card.",
   "Resolve channels with stagehand_list_channels. Ask for images before stagehand_upload_asset.",
   "Discord mutations: stagehand_discord op=capabilities first, then the matching op.",
 ].join("\n");

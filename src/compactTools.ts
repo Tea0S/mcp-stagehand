@@ -93,7 +93,9 @@ export const compactToolList: Tool[] = [
   ),
   tool(
     "stagehand_flows",
-    "Flows engine (glue). action: list|get|upsert|delete|node_catalog|muse_tags|muse_tags_ensure|muse_tag_create|muse_tag_update|muse_tag_delete. muse_tag* manage the server's MultiMuse muse tags (used by muse_tag_assign, prompt_create_muse tags, server_muse_pick tag_filter): muse_tags_ensure args.labels adds missing names before you save a Flow — never send staff to MultiMuse /server setup. Compose with Claims/Trackers/Calendar/Panels/Dice.",
+    "Flows engine (glue). action: list|get|upsert|delete|node_catalog|card|muse_tags|muse_tags_ensure|muse_tag_create|muse_tag_update|muse_tag_delete. " +
+      "card = local reference for custom Components V2 cards on channel_message / forum_thread_create (config.card): blocks heading|text|fields|meter|muses|spotlight|section|image|gallery|buttons|details|divider, show_if conditions, Variables, and starters (args.starter hunger_status|level_up|match_result|group_intro|announcement); pass args.card to check a draft. upsert warns about card problems. " +
+      "muse_tag* manage the server's MultiMuse muse tags (used by muse_tag_assign, prompt_create_muse tags, server_muse_pick tag_filter): muse_tags_ensure args.labels adds missing names before you save a Flow — never send staff to MultiMuse /server setup. Compose with Claims/Trackers/Calendar/Panels/Dice.",
     { ...guild, ...actor, action: { type: "string" }, flow_id: { type: "string" }, ...argsObj },
     ["action"]
   ),

@@ -342,6 +342,7 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
       "For multi-claim social-style pools: stagehand_claims_pool_settings (claimsPerSubject=multiple) before wiring assign/enter/release nodes.",
       "Welcome/accept flows: custom_slash_command + slash_options (user + string choices) → value_equals branches → roles_add_remove → lore_panel_post (track_post true).",
       "Condition type is member_has_role (not has_role).",
+      "Styled posts (hunger status, level-up, match results): stagehand_flows action=card → config.card on channel_message / forum_thread_create. Ask the user for banner/thumbnail images; muse pictures come from MultiMuse automatically.",
     ],
   },
   claims: {

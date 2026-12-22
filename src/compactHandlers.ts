@@ -1,6 +1,7 @@
 import type { StagehandClient } from "./client.js";
 import { toolHandlers } from "./toolHandlers.js";
 import { diceResultEmbedHelpHandler } from "./tools/diceResultEmbed.js";
+import { flowCardHelpHandler } from "./tools/flowCard.js";
 import { errText, okJson, type ToolHandler, type ToolResult } from "./tools/types.js";
 
 function asRecord(args: unknown): Record<string, unknown> {
@@ -383,9 +384,12 @@ export async function museTagsHandler(args: unknown, client: StagehandClient): P
   }
 }
 
+const FLOW_LOCAL_ACTIONS = new Set(["card", "card_help", "cards"]);
+
 export async function flowsHandler(args: unknown, client: StagehandClient): Promise<ToolResult> {
   const action = String(mergeArgs(args).action || "").trim();
   if (MUSE_TAG_ACTIONS.includes(action)) return museTagsHandler(args, client);
+  if (FLOW_LOCAL_ACTIONS.has(action)) return flowCardHelpHandler(mergeArgs(args));
   return dispatch(FLOW_ACTIONS, "action", args, client);
 }
 

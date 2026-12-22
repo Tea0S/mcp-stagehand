@@ -17,6 +17,7 @@ const AGENT_INSTRUCTIONS = [
   "Think StageHand 2.0 engines glued by Flows. Read the guild surface and reuse existing config before creating near-duplicates.",
   "Dice: stagehand_dice action=presets_live, config.dicePresets, and stagehand_muse_dice first. Reuse a matching guild or character-sheet preset. Do not mint a hyper-specific one-roll or per-character preset unless the user asked for a new reusable preset and nothing existing fits.",
   "Dice custom embeds: stagehand_dice action=result_embed for formats, {{variables}}, default result_embed, and optional draft normalize. format=custom uses preset.result_embed with optional button override; image_slot is dice faces only.",
+  "Flow cards: stagehand_flows action=card for config.card blocks (meter, fields, spotlight, muses, buttons, details, …), show_if, Variables, and starters; pass args.card to check a draft before upsert.",
 ] as const;
 
 const SetupSchema = z.object({
