@@ -236,6 +236,7 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
     config_hints: {
       delivery: "trigger_thread | dm | channel",
       buttons: "[{label, style}]",
+      delete_on_resume: "true to delete the prompt after a pick (default strips its buttons)",
     },
   },
   { kind: "action", type: "reminder_add", summary: "Schedule channel reminder" },
