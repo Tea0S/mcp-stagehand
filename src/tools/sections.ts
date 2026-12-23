@@ -369,6 +369,7 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
       "stagehand_list_claims shows settings + claimId + fields columns.",
       "Claim fields live on the pool: stagehand_claims_pool_settings settings.fieldSchema [{key, label, type: text|radio_group|select|file, required}]. It replaces the whole list, so read it first and send every field back.",
       "Upload fields (type file) take accept [image|video|audio|pdf|text], max_files 1-10, max_mb, allow_remove. StageHand keeps its own copy; use {field_<key>} in card pictures.",
+      "Text fields with multiline: true ask in a several-line box and keep up to 1000 characters with line breaks (descriptions, notes). Other text fields are one line, up to 200.",
       "post_claim_list field_filters e.g. Visibility=Public for directories.",
       "Purge/post are dry-run unless confirm=true.",
       "Defaults match legacy phone/address: one claim per muse, unique values.",

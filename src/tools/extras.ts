@@ -546,6 +546,8 @@ const ClaimsPoolSettingsSchema = z.object({
             type: z.string().optional(),
             required: z.boolean().optional(),
             placeholder: z.string().optional(),
+            /** Text fields: several-line box in the Discord form, up to 1000 characters. */
+            multiline: z.boolean().optional(),
             options: z.array(z.unknown()).optional(),
             /** Upload fields (type "file"). */
             accept: z.array(z.enum(["image", "video", "audio", "pdf", "text"])).optional(),
