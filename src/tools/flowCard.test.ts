@@ -117,3 +117,47 @@ describe("flowCardHelpHandler", () => {
     assert.equal(body.check.ok, true);
   });
 });
+
+describe("card actions", () => {
+  const action = (over: object) => ({ id: "edit", label: "Edit", flow_id: "f", ...over });
+
+  it("keeps menus, selects, context, and per-action settings", () => {
+    const out = normalizeFlowCard({
+      blocks: [
+        { type: "menu", text: "Manage", items: [action({ who: "staff", style: "danger", vars: { working: "{claim_value}" } })] },
+        { type: "select", id: "status", flow_id: "s", options: [{ label: "A" }, { label: "B", value: "b", flow_id: "other" }] },
+      ],
+      context: { record_id: "{claim_id}", staff_roles: ["1"] },
+    });
+    assert.equal(out.ok, true);
+    assert.deepEqual(out.warnings, []);
+    const [menu, select] = out.card?.blocks as Record<string, any>[];
+    assert.deepEqual(menu.items[0].vars, { working: "{claim_value}" });
+    assert.equal(menu.items[0].who, "staff");
+    assert.equal(select.options[0].value, "A");
+    assert.equal(select.options[1].flow_id, "other");
+    assert.deepEqual(out.card?.context, { record_id: "{claim_id}", staff_roles: ["1"] });
+  });
+
+  it("refuses repeated ids and explains entries that do nothing", () => {
+    const twice = normalizeFlowCard({ blocks: [{ type: "buttons", items: [action({}), action({ label: "Remove" })] }] });
+    assert.equal(twice.ok, false);
+    assert.match(twice.errors.join(), /used twice/);
+    const out = normalizeFlowCard({
+      blocks: [
+        { type: "buttons", items: [action({}), { label: "Nothing" }, { label: "Both", url: "https://x", flow_id: "f" }] },
+        { type: "menu", items: [action({ id: "", vars: { "Bad Name": "x" } })] },
+        { type: "select", id: "s", flow_id: "f", options: [{ label: "A" }, { value: "A" }] },
+      ],
+    });
+    const all = out.warnings.join("\n");
+    for (const re of [/needs a label or emoji and a url or flow_id/, /the link wins/, /no id/, /"Bad Name"/, /already used/]) assert.match(all, re);
+  });
+
+  it("card_attach needs an action", () => {
+    const node = (card: unknown) => flowNodeCardWarnings({ id: "a", type: "card_attach", config: { card } });
+    assert.match(node(undefined).join(), /needs config.card/);
+    assert.match(node({ blocks: [{ type: "text", text: "hi" }] }).join(), /with a flow_id/);
+    assert.deepEqual(node({ blocks: [{ type: "buttons", items: [action({})] }] }), []);
+  });
+});

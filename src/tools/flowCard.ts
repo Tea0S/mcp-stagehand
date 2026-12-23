@@ -2,11 +2,17 @@ import { z } from "zod";
 import { errText, okJson, type ToolResult } from "./types.js";
 
 /**
- * Mirror of StageHand `core/layout/adapters/flow_card.py` — the Components V2 card on
- * Flow `channel_message` / `forum_thread_create` nodes (`config.card`).
+ * Mirror of StageHand `core/layout/adapters/flow_card.py` — the Components V2 card on Flow
+ * nodes that post, redraw, or extend a message (`config.card`).
  */
 
-export const FLOW_CARD_NODE_TYPES = ["channel_message", "forum_thread_create"] as const;
+export const FLOW_CARD_NODE_TYPES = [
+  "channel_message",
+  "forum_thread_create",
+  "message_edit",
+  "message_upsert_pinned",
+  "card_attach",
+] as const;
 
 export const FLOW_CARD_MAX_BLOCKS = 20;
 const MAX_TEXT = 2000;
@@ -15,6 +21,11 @@ const MAX_FIELDS = 12;
 const MAX_FIELD_LABEL = 100;
 const MAX_FIELD_VALUE = 500;
 const MAX_BUTTONS = 5;
+const MAX_MENU_ITEMS = 8;
+const MAX_OPTIONS = 25;
+const MAX_VARS = 20;
+const ACTION_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
+const VAR_NAME_RE = /^[a-z][a-z0-9_]{0,31}$/;
 const MAX_GALLERY = 10;
 const MAX_URL = 512;
 const METER_WIDTH = { default: 10, min: 3, max: 20, emojiMax: 10 } as const;
@@ -24,6 +35,8 @@ export const SIZES = ["small", "medium", "large"] as const;
 export const SPACINGS = ["small", "large"] as const;
 export const METER_STYLES = ["bar", "blocks", "dots", "squares", "hearts", "custom"] as const;
 export const SHOW_IF_OPS = ["filled", "empty", "equals", "not_equals", "contains", "gt", "gte", "lt", "lte"] as const;
+export const ACTION_STYLES = ["secondary", "primary", "success", "danger"] as const;
+export const WHO = ["owner", "anyone", "staff"] as const;
 const NUMERIC_OPS = new Set(["gt", "gte", "lt", "lte"]);
 
 export const FLOW_CARD_BLOCKS = {
@@ -124,9 +137,55 @@ export const FLOW_CARD_BLOCKS = {
     example: { type: "gallery", items: [{ url: "https://example.com/1.png" }, { url: "https://example.com/2.png" }] },
   },
   buttons: {
-    summary: `Up to ${MAX_BUTTONS} link buttons (open a URL — wiki, BackDrop map, sheet).`,
-    keys: { items: `[{label, url, emoji}] — url must start with https:// or http:// after Variables` },
-    example: { type: "buttons", items: [{ label: "Feeding rules", url: "https://example.com/wiki/feeding", emoji: "📖" }] },
+    summary: `Up to ${MAX_BUTTONS} buttons. Each opens a link or starts a Flow (trigger: card_action).`,
+    keys: {
+      items: "link: {label, url, emoji}; action: {id, label, flow_id, style, who, vars, emoji}. url wins when both are set",
+      id: "letters, digits, _ or - (max 40), unique on the card. Posted cards remember it, so keep it stable",
+      flow_id: "the Flow to start",
+      style: `${ACTION_STYLES.join(" | ")} (default secondary)`,
+      who: `${WHO.join(" | ")} (default owner). Staff can always use owner actions`,
+      vars: `optional {name: value} up to ${MAX_VARS}; the started Flow gets each as {name}`,
+    },
+    example: {
+      type: "buttons",
+      items: [
+        { label: "Feeding rules", url: "https://example.com/wiki/feeding", emoji: "📖" },
+        { id: "feed", label: "Feed", flow_id: "hunger-feed", style: "primary", who: "owner" },
+      ],
+    },
+  },
+  menu: {
+    summary: `A line of text with a ⋯ menu beside it, up to ${MAX_MENU_ITEMS} actions. Best for edit / replace / remove on a saved record.`,
+    keys: {
+      text: "optional text beside the menu",
+      items: "same items as buttons, plus description; label is required",
+    },
+    example: {
+      type: "menu",
+      text: "-# Manage this entry",
+      items: [
+        { id: "edit", label: "Edit", flow_id: "record-edit", emoji: "✏️" },
+        { id: "remove", label: "Remove", flow_id: "record-remove", emoji: "🗑️", style: "danger" },
+      ],
+    },
+  },
+  select: {
+    summary: `Dropdown with up to ${MAX_OPTIONS} options. Picking one starts a Flow with {card_choice}.`,
+    keys: {
+      id: "as on buttons",
+      placeholder: "optional text before anyone picks",
+      flow_id: "the Flow every option starts, unless an option has its own",
+      who: `${WHO.join(" | ")} (default owner)`,
+      vars: "optional, as on buttons",
+      options: "[{label, value, description, emoji, flow_id, vars}]; value defaults to label and must be unique",
+    },
+    example: {
+      type: "select",
+      id: "status",
+      placeholder: "Change status…",
+      flow_id: "record-status",
+      options: [{ label: "Learning", value: "Learning" }, { label: "Mastered", value: "Mastered" }],
+    },
   },
   details: {
     summary: "Collapsible section — tuck rules, breakdowns, or spoilers away.",
@@ -159,7 +218,25 @@ export const FLOW_CARD_SHOW_IF = {
   note: "Any block may carry show_if. Variables are filled in first; numeric ops hide the block when either side isn't a number.",
 } as const;
 
+export const FLOW_CARD_CONTEXT = {
+  shape: '{"owner": "{selected_muse_owners}", "record_id": "{claim_id}", "vars": {"working": "{claim_value}"}}',
+  keys: {
+    muse: "muse key; default = the muse picked in this run",
+    muse_name: "display name",
+    owner: "owner id or mention; who counts as owner for who=owner",
+    record_id: "claim id the card shows; the started Flow gets it as {claim_id} and {card_record_id}",
+    pool: "claims pool of that record",
+    vars: "values every action passes on",
+    staff_roles: "role ids (or a Variable) that count as staff on this card",
+  },
+  note: "Blank keys come from the run that posts the card. Redrawing a card with message_edit keeps what it already had.",
+} as const;
+
 export const FLOW_CARD_VARIABLES = [
+  { token: "{field_<key>}", from: "enter_claim / lookup_claim / claim_update", description: "A Claim field. Upload fields give a lasting link for image, thumbnail_url, or gallery; {field_<key>_all} puts every file in one gallery item, {field_<key>_count} is how many" },
+  { token: "{card_message_id} / {card_link}", from: "card_action", description: "The card that was clicked. message_edit with message_id {card_message_id} redraws it in place" },
+  { token: "{card_action} / {card_choice}", from: "card_action", description: "Which action was used, and the picked select value" },
+  { token: "{claim_id} / {card_owner}", from: "card_action", description: "The card's saved record and its owner" },
   { token: "{user}", from: "trigger", description: "Mention of the member who triggered the Flow" },
   { token: "{selected_muses}", from: "server_muse_pick / muse picks", description: "Picked muse display names" },
   { token: "{selected_muse_key}", from: "server_muse_pick", description: "First picked muse key (spotlight key / tracker subject)" },
@@ -255,7 +332,31 @@ const ANNOUNCEMENT = {
   ],
 };
 
+const RECORD_CARD = {
+  accent_color: "#7953a0",
+  blocks: [
+    { type: "heading", text: "{claim_value}", level: 2 },
+    { type: "spotlight", key: "{selected_muse_key}", name: "{selected_muses}", text: "", size: "small" },
+    { type: "image", url: "{field_image}", show_if: { value: "{field_image}", op: "filled" } },
+    { type: "divider" },
+    {
+      type: "menu",
+      text: "-# Manage this entry",
+      items: [
+        { id: "edit", label: "Edit", emoji: "✏️", flow_id: "record-edit" },
+        { id: "picture", label: "Replace picture", emoji: "🖼️", flow_id: "record-picture" },
+        { id: "remove", label: "Remove", emoji: "🗑️", style: "danger", flow_id: "record-remove" },
+      ],
+    },
+  ],
+  context: { record_id: "{claim_id}", owner: "{selected_muse_owners}" },
+};
+
 export const FLOW_CARD_STARTERS = {
+  record_card: {
+    when: "A saved claim with its picture and an owner menu. Replace the flow_ids with real card_action Flows; those end in message_edit on {card_message_id}.",
+    card: RECORD_CARD,
+  },
   hunger_status: {
     when: "After tracker_lookup (meter_id hunger) + a muse pick — private /hunger check or a warning post.",
     card: HUNGER_STATUS,
@@ -279,6 +380,8 @@ export const FLOW_CARD_STARTERS = {
 } as const;
 
 const TIPS = [
+  "Actions: give a buttons / menu / select entry a flow_id whose Flow starts with card_action. To change the card, end that Flow with message_edit, message_id {card_message_id}, and the full card again (including its actions).",
+  "card_attach adds actions to a card already posted without touching what it shows — use it to bring older cards up to date.",
   "Put the card on a channel_message or forum_thread_create node as config.card. Keep config.content as the short text fallback — the bot builds one automatically when it is blank.",
   "Every text value takes Flow Variables. Use the node catalog / earlier nodes to know which Variables exist — a Variable no earlier node sets stays blank.",
   "Read tracker values with a tracker_lookup node before the card (it sets {meter_<field>} and {meter_warning}).",
@@ -350,6 +453,89 @@ function checkUrl(url: string, where: string, warnings: string[]): void {
   if (url && !hasVar(url) && !isHttp(url)) {
     warnings.push(`${where}: "${url}" is not an https:// link — Discord will skip it`);
   }
+}
+
+function normalizeVars(raw: unknown, where: string, warnings: string[]): Record<string, string> | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  const o = asRecord(raw);
+  if (!o) {
+    warnings.push(`${where}.vars: must be an object {name: value} — ignored`);
+    return undefined;
+  }
+  const out: Record<string, string> = {};
+  for (const [name, value] of Object.entries(o)) {
+    if (!VAR_NAME_RE.test(name)) warnings.push(`${where}.vars: "${name}" is not a valid name (a-z, 0-9, _) — skipped`);
+    else if (Object.keys(out).length >= MAX_VARS) warnings.push(`${where}.vars: only the first ${MAX_VARS} are used`);
+    else out[name] = s(value, 500);
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** id / flow_id / who / vars shared by Flow buttons, menu items, and selects. */
+function normalizeAction(raw: Record<string, unknown>, where: string, warnings: string[]): Record<string, unknown> {
+  const id = s(raw.id, 80);
+  if (!id) warnings.push(`${where}: no id — the bot numbers it by position, so later edits may mismatch. Set a stable id`);
+  else if (!ACTION_ID_RE.test(id)) warnings.push(`${where}: id "${id}" may only use letters, digits, _ and - (max 40)`);
+  const vars = normalizeVars(raw.vars, where, warnings);
+  return {
+    ...(id ? { id } : {}),
+    flow_id: s(raw.flow_id, 100),
+    who: choice(raw.who, WHO, "owner", `${where}.who`, warnings),
+    ...(vars ? { vars } : {}),
+  };
+}
+
+function normalizeButtons(raw: unknown, menu: boolean, where: string, warnings: string[]): Record<string, unknown>[] {
+  const out: Record<string, unknown>[] = [];
+  items(raw, menu ? MAX_MENU_ITEMS : MAX_BUTTONS, where, warnings).forEach((it, i) => {
+    const at = `${where}.items[${i}]`;
+    const base: Record<string, unknown> = { label: s(it.label, 80), emoji: s(it.emoji, 64) };
+    if (menu) base.description = s(it.description, 100);
+    const url = s(it.url, MAX_URL);
+    const flow = s(it.flow_id, 100);
+    if (!(base.label || (!menu && base.emoji)) || !(url || flow)) {
+      warnings.push(`${at}: needs ${menu ? "a label" : "a label or emoji"} and a url or flow_id — skipped`);
+      return;
+    }
+    if (url) {
+      if (flow) warnings.push(`${at}: url and flow_id both set — the link wins`);
+      checkUrl(url, `${at}.url`, warnings);
+      out.push({ ...base, url });
+      return;
+    }
+    out.push({
+      ...base,
+      style: choice(it.style, ACTION_STYLES, "secondary", `${at}.style`, warnings),
+      ...normalizeAction(it, at, warnings),
+    });
+  });
+  return out;
+}
+
+function normalizeContext(raw: unknown, warnings: string[]): Record<string, unknown> | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  const o = asRecord(raw);
+  if (!o) {
+    warnings.push("context: must be an object — ignored");
+    return undefined;
+  }
+  const out: Record<string, unknown> = {};
+  for (const key of ["muse", "muse_name", "owner", "record_id", "pool"]) if (s(o[key], 300)) out[key] = s(o[key], 300);
+  for (const key of Object.keys(o)) if (!(key in FLOW_CARD_CONTEXT.keys)) warnings.push(`context.${key}: unknown key — ignored`);
+  const vars = normalizeVars(o.vars, "context", warnings);
+  if (vars) out.vars = vars;
+  if (Array.isArray(o.staff_roles)) out.staff_roles = o.staff_roles.map(String);
+  else if (s(o.staff_roles, 500)) out.staff_roles = s(o.staff_roles, 500);
+  return Object.keys(out).length ? out : undefined;
+}
+
+/** Every action on a card that starts a Flow. */
+function actionIds(blocks: Record<string, unknown>[]): string[] {
+  return blocks.flatMap((b) => {
+    if (b.type === "select") return [String(b.id ?? "")];
+    if (b.type !== "buttons" && b.type !== "menu") return [];
+    return (b.items as Record<string, unknown>[]).filter((it) => it.flow_id).map((it) => String(it.id ?? ""));
+  });
 }
 
 function normalizeShowIf(raw: unknown, where: string, warnings: string[]): Record<string, string> | null {
@@ -493,17 +679,45 @@ function normalizeBody(
       return pics.length ? { type: kind, items: pics } : drop("no item has a url");
     }
     case "buttons": {
-      const links = items(raw.items, MAX_BUTTONS, where, warnings)
-        .map((it) => ({ label: s(it.label, 80), url: s(it.url, MAX_URL), emoji: s(it.emoji, 64) }))
-        .filter((it, i) => {
-          if (!it.url || !(it.label || it.emoji)) {
-            warnings.push(`${where}.items[${i}]: needs url and a label or emoji — skipped`);
-            return false;
-          }
-          return true;
-        });
-      links.forEach((b, i) => checkUrl(b.url, `${where}.items[${i}].url`, warnings));
-      return links.length ? { type: kind, items: links } : drop("no usable link buttons");
+      const rows = normalizeButtons(raw.items, false, where, warnings);
+      return rows.length ? { type: kind, items: rows } : drop("no usable buttons");
+    }
+    case "menu": {
+      const rows = normalizeButtons(raw.items, true, where, warnings);
+      return rows.length ? { type: kind, text: s(raw.text, MAX_TEXT), items: rows } : drop("no usable menu items");
+    }
+    case "select": {
+      const action = normalizeAction(raw, where, warnings);
+      const seen = new Set<string>();
+      const options = items(raw.options, MAX_OPTIONS, `${where}.options`, warnings).flatMap((it, i) => {
+        const at = `${where}.options[${i}]`;
+        const label = s(it.label, 100) || s(it.value, 100);
+        const value = s(it.value, 100) || label;
+        const flow = s(it.flow_id, 100);
+        if (!label || !(flow || action.flow_id)) {
+          warnings.push(`${at}: needs a label and a flow_id (its own or the select's) — skipped`);
+          return [];
+        }
+        if (seen.has(value)) {
+          warnings.push(`${at}: value "${value}" is already used — skipped`);
+          return [];
+        }
+        seen.add(value);
+        const vars = normalizeVars(it.vars, at, warnings);
+        return [
+          {
+            label,
+            value,
+            description: s(it.description, 100),
+            emoji: s(it.emoji, 64),
+            ...(flow ? { flow_id: flow } : {}),
+            ...(vars ? { vars } : {}),
+          },
+        ];
+      });
+      return options.length
+        ? { type: kind, placeholder: s(raw.placeholder, 150), options, ...action }
+        : drop("no usable options");
     }
     case "details": {
       const label = s(raw.label, 100);
@@ -573,8 +787,15 @@ export function normalizeFlowCard(raw: unknown): {
     warnings.push("large card with picture rows — with many muses the bot may shrink pictures to names to fit Discord's limit");
   }
 
+  const ids = actionIds(blocks).filter(Boolean);
+  for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) {
+    errors.push(`action id "${id}" is used twice — each action needs its own`);
+  }
+  const context = normalizeContext(o.context, warnings);
+
   const card: Record<string, unknown> = { blocks };
   if (accent) card.accent_color = accent;
+  if (context) card.context = context;
   return { ok: errors.length === 0, card, warnings, errors };
 }
 
@@ -588,8 +809,14 @@ export function flowNodeCardWarnings(node: { id?: unknown; type?: unknown; confi
   if (type === "channel_message" && cfg.message != null && cfg.content == null) {
     out.push(`Node ${id}: channel_message reads config.content (not message) — rename it.`);
   }
-  if (cfg.card === undefined || cfg.card === null || cfg.card === false) return out;
+  if (cfg.card === undefined || cfg.card === null || cfg.card === false) {
+    if (type === "card_attach") out.push(`Node ${id}: card_attach needs config.card with at least one action.`);
+    return out;
+  }
   const res = normalizeFlowCard(cfg.card);
+  if (type === "card_attach" && !actionIds((res.card?.blocks as Record<string, unknown>[]) ?? []).length) {
+    out.push(`Node ${id}: card_attach needs a buttons, menu, or select entry with a flow_id.`);
+  }
   for (const e of res.errors) out.push(`Node ${id} card: ${e}`);
   for (const w of res.warnings) out.push(`Node ${id} card: ${w}`);
   return out;
@@ -599,8 +826,9 @@ function helpPayload(extra?: Record<string, unknown>) {
   return {
     action: "card",
     applies_to: FLOW_CARD_NODE_TYPES.map((t) => `${t}.config.card`),
-    shape: { accent_color: '"#RRGGBB" or a Variable like "{color}"', blocks: `[block, …] up to ${FLOW_CARD_MAX_BLOCKS}` },
+    shape: { accent_color: '"#RRGGBB" or a Variable like "{color}"', blocks: `[block, …] up to ${FLOW_CARD_MAX_BLOCKS}`, context: "optional — what an action passes on" },
     blocks: FLOW_CARD_BLOCKS,
+    context: FLOW_CARD_CONTEXT,
     show_if: FLOW_CARD_SHOW_IF,
     variables: FLOW_CARD_VARIABLES,
     starters: FLOW_CARD_STARTERS,

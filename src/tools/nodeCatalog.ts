@@ -85,6 +85,12 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
   },
   {
     kind: "event",
+    type: "card_action",
+    summary:
+      "Someone used a button, menu, or select on a posted Flow card set to this flow; clicker = trigger, card's muse = selected muse. Sets {card_message_id} {card_link} {card_action} {card_choice} {card_owner} {claim_id} {claim_pool} + the card's vars. A form (enter_claim) as the first step opens straight from the click",
+  },
+  {
+    kind: "event",
     type: "meter_button",
     summary:
       "Button on a Trackers meter's living card pressed (set the button's flow_id in the meter's card.actions). The card's muse is {selected_muse_key}/{selected_muses}/{muse_id}; {meter_<field>} are set",
@@ -223,6 +229,32 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
       content: "required unless card is set",
       card: "optional Components V2 card — see stagehand_flows action=card",
     },
+  },
+  {
+    kind: "action",
+    type: "message_edit",
+    summary: "Edit a posted message: text, embed, or a card redrawn in place (keeps its owner and record). Sets {message_state}",
+    config_hints: {
+      message_id: "required: id, message link, or {card_message_id}",
+      channel_id: "optional",
+      content: "optional",
+      card: "optional card, same shape as channel_message",
+    },
+  },
+  {
+    kind: "action",
+    type: "card_attach",
+    summary: "Add buttons or a menu to a card StageHand already posted, leaving what it shows as is. Sets {message_state}",
+    config_hints: { message_id: "required: id or message link", card: "required; needs at least one entry with a flow_id" },
+  },
+  { kind: "action", type: "store_get", summary: "Load a saved value", config_hints: { key: "required", store_as: "optional Variable name" } },
+  { kind: "action", type: "store_set", summary: "Save a value", config_hints: { key: "required", value: "required" } },
+  { kind: "action", type: "store_delete", summary: "Remove a saved value; sets {store_state}", config_hints: { key: "required" } },
+  {
+    kind: "action",
+    type: "store_move",
+    summary: "Move a saved value to a new key (after a rename); never overwrites. Sets {store_state}",
+    config_hints: { from_key: "required", to_key: "required" },
   },
   {
     kind: "action",
@@ -406,7 +438,24 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
     kind: "action",
     type: "enter_claim",
     summary:
-      "Ask for text and save claim; optional extra_fields (max 4 text/radio/select) on the same modal",
+      "Ask for text and save claim, with the pool's Claim fields (text, radio_group, select, file uploads) in the form. With claim_id it opens that record filled in and edits it in place",
+    config_hints: {
+      claim_id: "optional: edit this record, e.g. {claim_id} from card_action",
+      ask_fields: "optional field keys to ask for when editing (blank = all); one upload key = a replace-picture form",
+      ask_value: "optional, default true; false asks only for fields (edits only)",
+    },
+  },
+  {
+    kind: "action",
+    type: "claim_update",
+    summary: "Change a saved claim without asking; blank fields keep what they have. Sets {claim_state} {claim_value} {claim_value_before}",
+    config_hints: {
+      pool: "required",
+      claim_id: "required, e.g. {claim_id}",
+      value: "optional new value",
+      fields: "optional {key: text}",
+      clear_fields: "optional [key] to empty",
+    },
   },
   {
     kind: "action",
@@ -416,7 +465,7 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
   {
     kind: "action",
     type: "lookup_claim",
-    summary: "Lookup claim in a pool (sets claim_id/value/label)",
+    summary: "Lookup claim in a pool by muse, value, or claim_id (sets claim_id/value/label and {field_<key>})",
   },
   {
     kind: "action",

@@ -366,7 +366,8 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
     tips: [
       "Backfill with stagehand_claims_upsert (claims[] ≤25, ~2s between calls); assign does not overwrite.",
       "stagehand_list_claims shows settings + claimId + fields columns.",
-      "enter_claim extra_fields: up to 4 modal fields (text/radio_group/select) stored on the claim.",
+      "Claim fields live on the pool: stagehand_claims_pool_settings settings.fieldSchema [{key, label, type: text|radio_group|select|file, required}]. It replaces the whole list, so read it first and send every field back.",
+      "Upload fields (type file) take accept [image|video|audio|pdf|text], max_files 1-10, max_mb, allow_remove. StageHand keeps its own copy; use {field_<key>} in card pictures.",
       "post_claim_list field_filters e.g. Visibility=Public for directories.",
       "Purge/post are dry-run unless confirm=true.",
       "Defaults match legacy phone/address: one claim per muse, unique values.",

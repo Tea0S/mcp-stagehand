@@ -534,7 +534,7 @@ const ClaimsPoolSettingsSchema = z.object({
       allowClaimRelease: z.boolean().optional(),
       directoryDisplay: z.enum(["text", "gallery", "both"]).optional(),
       galleryFieldKey: z.string().optional(),
-      directoryGroupBy: z.enum(["subject", "party"]).optional(),
+      directoryGroupBy: z.enum(["subject", "value", "party"]).optional(),
       directorySortBy: z.string().optional(),
       /** "collapsible" = text directory as V2 cards, one collapsed group per muse; "" = plain text. */
       directoryGroups: z.enum(["", "collapsible"]).optional(),
@@ -544,7 +544,17 @@ const ClaimsPoolSettingsSchema = z.object({
             key: z.string(),
             label: z.string().optional(),
             type: z.string().optional(),
+            required: z.boolean().optional(),
+            placeholder: z.string().optional(),
+            options: z.array(z.unknown()).optional(),
+            /** Upload fields (type "file"). */
+            accept: z.array(z.enum(["image", "video", "audio", "pdf", "text"])).optional(),
+            max_files: z.number().int().min(1).max(10).optional(),
+            max_mb: z.number().min(1).max(100).optional(),
+            allow_remove: z.boolean().optional(),
           })
+          // fieldSchema replaces the whole list, so a key dropped here would be lost for good.
+          .passthrough()
         )
         .optional(),
     })

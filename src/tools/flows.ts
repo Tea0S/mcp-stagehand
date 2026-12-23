@@ -311,7 +311,7 @@ const CATALOG_TIPS = [
   "lore_panel_post / lore_carousel_post: keep track_post true so buttons survive bot restarts. Blank channel_id = event thread/channel.",
   "Branching on slash choices: value_equals with left like {house} and right the choice value; fan out then merge to shared actions.",
   "Condition type is member_has_role (not has_role).",
-  "Custom cards: channel_message / forum_thread_create take config.card (Components V2) — meters, stat fields, muse spotlight with picture, link buttons, collapsible details, show_if conditions. Call stagehand_flows action=card for the block reference and starters (hunger_status, level_up, …).",
+  "Custom cards: channel_message / forum_thread_create take config.card (Components V2) — meters, stat fields, muse spotlight with picture, link buttons, buttons / menus / selects that start a card_action Flow, collapsible details, show_if conditions. message_edit redraws a card in place. Call stagehand_flows action=card for the block reference and starters (hunger_status, level_up, …).",
 ] as const;
 
 const CATALOG_SHAPE_REMINDER = {
