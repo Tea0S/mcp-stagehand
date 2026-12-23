@@ -182,6 +182,24 @@ export const compactToolList: Tool[] = [
     ["action"]
   ),
   tool(
+    "stagehand_recaps",
+    "Recaps engine (scheduled daily/weekly forum recaps). StageHand collects, paginates, publishes and verifies; you only read and write. " +
+      "Workflow: action=status (recap_id) → action=collect (recap_id, page 1..total_pages; 202 status=collecting means wait retry_after_seconds and call again) → write from the material following page 1 instructions → " +
+      "action=publish (recap_id, period from collect, sections:[{title, entries:[{title, body, sources:[thread ids]}]}]) — StageHand posts the title, header and replies split under 2,000 chars. " +
+      "Only cite thread ids from sources_index. A 502 / status incomplete or a timeout: call action=retry (recap_id, period) — it resumes the same post, never duplicates. Done only when status is published (verified). " +
+      "config / config_set (recaps:[...] merged by id, delete:[ids]) edit schedules, forums, titles and writer instructions. action aliases: recap_status|recap_collect|recap_publish|recap_retry.",
+    {
+      ...guild,
+      action: { type: "string", description: "status|collect|publish|retry|config|config_set" },
+      recap_id: { type: "string", description: "Recap id from config, e.g. daily-brew." },
+      period: { type: "string", description: "Window end date YYYY-MM-DD; omit for the latest closed window." },
+      page: { type: "number" },
+      sections: { type: "array", items: { type: "object" }, description: "publish: [{title, entries:[{title, body, sources}]}]" },
+      ...argsObj,
+    },
+    ["action"]
+  ),
+  tool(
     "stagehand_packs",
     "Packs and system tabs. No action (or browse): official packs/recipes plus this guild's library and installed tabs (pack_id narrows). " +
       "install_preview / upgrade_preview (pack_id): read-only plan — what would be added, kept (hand-built or edited pieces), turned off (retired old pieces), optionally rescaled, settings kept/added, command-root clashes. Never writes; staff apply in the dashboard and rebind channels/roles. " +

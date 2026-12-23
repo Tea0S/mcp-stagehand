@@ -3,6 +3,7 @@ import { toolHandlers } from "./toolHandlers.js";
 import { diceResultEmbedHelpHandler } from "./tools/diceResultEmbed.js";
 import { flowCardHelpHandler } from "./tools/flowCard.js";
 import { packSystemsHandler } from "./tools/packSystems.js";
+import { recapsHandler } from "./tools/recaps.js";
 import { errText, okJson, type ToolHandler, type ToolResult } from "./tools/types.js";
 
 function asRecord(args: unknown): Record<string, unknown> {
@@ -430,6 +431,7 @@ export const compactHandlers: Record<string, ToolHandler> = {
   stagehand_dice: diceHandler,
   stagehand_muse_dice: museDiceHandler,
   stagehand_trackers: trackersHandler,
+  stagehand_recaps: recapsHandler,
   stagehand_packs: packsHandler,
   stagehand_live: (args, client) => dispatch(LIVE_ACTIONS, "action", args, client),
   stagehand_birthdays: (args, client) => dispatch(BIRTHDAY_ACTIONS, "action", args, client),
