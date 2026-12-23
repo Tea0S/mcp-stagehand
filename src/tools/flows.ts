@@ -1,6 +1,19 @@
 import { z } from "zod";
 import type { StagehandClient } from "../client.js";
 import { flowNodeCardWarnings } from "./flowCard.js";
+import {
+  FLOW_GROUP_ACTIONS,
+  addGroup,
+  isUngroupedRef,
+  moveFlows,
+  normalizeGroups,
+  removeGroup,
+  renameGroup,
+  reorderGroups,
+  requireGroup,
+  resolveGroup,
+  summarizeGroups,
+} from "./flowGroups.js";
 import { catalogByKind } from "./nodeCatalog.js";
 import { errText, okJson, type ToolResult } from "./types.js";
 
@@ -143,21 +156,34 @@ export async function flowsListHandler(
     const a = ListSchema.parse(args ?? {});
     const guildId = client.resolveGuildId(a.guild_id);
     const advanced = await readAdvanced(client, guildId);
-    const flows = (advanced.flows || []).map((f) => ({
-      id: f.id,
-      name: f.name,
-      enabled: f.enabled !== false,
-      group_id: f.group_id ?? null,
-      node_count: Array.isArray(f.nodes) ? f.nodes.length : 0,
-      edge_count: Array.isArray(f.edges) ? f.edges.length : 0,
-    }));
+    const groups = normalizeGroups(advanced.groups);
+    const groupNames = new Map(groups.map((g) => [g.id, g.name]));
+    const flows = (advanced.flows || []).map((f) => {
+      const gid = String(f.group_id ?? "").trim();
+      return {
+        id: f.id,
+        name: f.name,
+        enabled: f.enabled !== false,
+        group_id: gid && groupNames.has(gid) ? gid : null,
+        group_name: groupNames.get(gid) ?? null,
+        ...(f.pack_id ? { pack_id: f.pack_id } : {}),
+        node_count: Array.isArray(f.nodes) ? f.nodes.length : 0,
+        edge_count: Array.isArray(f.edges) ? f.edges.length : 0,
+      };
+    });
     return okJson({
       guild_id: guildId,
       enabled: advanced.enabled !== false,
       version: advanced.version ?? 1,
       flow_count: flows.length,
+      groups: groups.map((g) => ({
+        id: g.id,
+        name: g.name,
+        flow_count: flows.filter((f) => f.group_id === g.id).length,
+      })),
       flows,
-      note: "Use stagehand_flow_get for full nodes/edges, or stagehand_flow_upsert to create/update.",
+      note:
+        "Use action=get for full nodes/edges, action=upsert to create/update. Groups are dashboard sidebar folders: action=groups|group_create|group_rename|group_delete|group_reorder|group_move.",
     });
   } catch (e) {
     return errText(e instanceof Error ? e.message : String(e));
@@ -189,6 +215,7 @@ export async function flowGetHandler(
 const UpsertSchema = GuildActorSchema.extend({
   flow: z.unknown(),
   replace_existing: z.boolean().optional(),
+  group: z.union([z.string(), z.null()]).optional(),
 });
 
 export async function flowUpsertHandler(
@@ -231,22 +258,46 @@ export async function flowUpsertHandler(
     }
 
     const advanced = await readAdvanced(client, guildId);
+    let groups = normalizeGroups(advanced.groups);
+    let groupCreated: { id: string; name: string } | null = null;
+    // undefined = keep the Flow's current folder; null = Ungrouped.
+    let targetGroupId: string | null | undefined;
+    if (a.group !== undefined) {
+      if (isUngroupedRef(a.group)) {
+        targetGroupId = null;
+      } else {
+        const match = resolveGroup(groups, a.group);
+        if (match) {
+          targetGroupId = match.id;
+        } else {
+          const added = addGroup(groups, String(a.group));
+          groups = added.groups;
+          groupCreated = added.group;
+          targetGroupId = added.group.id;
+        }
+      }
+    } else if ("group_id" in flow) {
+      targetGroupId = isUngroupedRef(flow.group_id) ? null : requireGroup(groups, flow.group_id).id;
+    }
+
     const flows = [...(advanced.flows || [])];
     const idx = flows.findIndex((f) => String(f.id) === String(flow.id));
+    let saved: FlowGraph;
     if (idx >= 0) {
-      flows[idx] = { ...flows[idx], ...flow, id: flow.id, nodes: flow.nodes, edges: flow.edges };
+      saved = { ...flows[idx], ...flow, id: flow.id, nodes: flow.nodes, edges: flow.edges };
     } else {
-      flows.push({
-        enabled: true,
-        ...flow,
-      });
+      saved = { enabled: true, ...flow };
     }
+    if (targetGroupId) saved.group_id = targetGroupId;
+    else if (targetGroupId === null) delete saved.group_id;
+    if (idx >= 0) flows[idx] = saved;
+    else flows.push(saved);
 
     const payload: AdvancedConfig = {
       ...advanced,
       version: advanced.version ?? 1,
       enabled: true,
-      groups: advanced.groups ?? [],
+      groups,
       flows,
     };
 
@@ -257,6 +308,8 @@ export async function flowUpsertHandler(
       flow_name: flow.name,
       created: idx < 0,
       updated: idx >= 0,
+      group_id: saved.group_id ?? null,
+      ...(groupCreated ? { group_created: groupCreated } : {}),
       flow_count: flows.length,
       write_result: writeResult,
       ...(warnings.length ? { warnings } : {}),
@@ -445,6 +498,99 @@ export async function flowNodeCatalogHandler(
       tips: [...CATALOG_TIPS],
       shape_reminder: CATALOG_SHAPE_REMINDER,
       docs: "https://stagehand.quest/docs",
+    });
+  } catch (e) {
+    return errText(e instanceof Error ? e.message : String(e));
+  }
+}
+
+const RefSchema = z.union([z.string(), z.null()]);
+
+const GroupArgsSchema = z.object({
+  guild_id: z.string().optional(),
+  actor_id: z.string().optional(),
+  action: z.string(),
+  group: RefSchema.optional(),
+  group_id: RefSchema.optional(),
+  name: z.string().optional(),
+  flow_ids: z.array(z.string()).optional(),
+  flow_id: z.string().optional(),
+  order: z.array(z.string()).optional(),
+  group_ids: z.array(z.string()).optional(),
+});
+
+const SYSTEM_NOTE =
+  "Flows that belong to a system tab (pack_id) are listed under that system in the dashboard sidebar, whatever folder they are in.";
+
+export async function flowGroupsHandler(args: unknown, client: StagehandClient): Promise<ToolResult> {
+  try {
+    const a = GroupArgsSchema.parse(args ?? {});
+    const guildId = client.resolveGuildId(a.guild_id);
+    const advanced = await readAdvanced(client, guildId);
+    let groups = normalizeGroups(advanced.groups);
+    let flows = [...(advanced.flows || [])];
+    const ref = a.group !== undefined ? a.group : a.group_id;
+
+    if (a.action === "groups") {
+      return okJson({ guild_id: guildId, ...summarizeGroups(groups, flows), note: SYSTEM_NOTE });
+    }
+
+    const actorId = client.resolveActorId(a.actor_id);
+    const flowIds = a.flow_ids ?? (a.flow_id ? [a.flow_id] : []);
+    let result: Record<string, unknown>;
+
+    switch (a.action) {
+      case "group_create": {
+        const added = addGroup(groups, a.name ?? String(ref ?? ""));
+        groups = added.groups;
+        if (flowIds.length) flows = moveFlows(flows, flowIds, added.group.id);
+        if (!added.created && !flowIds.length) {
+          return okJson({ guild_id: guildId, group: added.group, created: false, note: "A group with that name already exists." });
+        }
+        result = { group: added.group, created: added.created, moved_flow_ids: flowIds };
+        break;
+      }
+      case "group_rename": {
+        if (!a.name) throw new Error("name (the new group name) is required.");
+        const target = requireGroup(groups, ref);
+        groups = renameGroup(groups, target.id, a.name);
+        result = { group: groups.find((g) => g.id === target.id), previous_name: target.name };
+        break;
+      }
+      case "group_delete": {
+        const removed = removeGroup(groups, flows, ref);
+        groups = removed.groups;
+        flows = removed.flows;
+        result = { deleted_group: removed.removed, moved_to_ungrouped: removed.ungrouped };
+        break;
+      }
+      case "group_reorder": {
+        const order = a.order ?? a.group_ids ?? [];
+        if (!order.length) throw new Error("order is required: group ids or names, first = top of the sidebar.");
+        groups = reorderGroups(groups, order);
+        result = { order: groups.map((g) => ({ id: g.id, name: g.name })) };
+        break;
+      }
+      case "group_move": {
+        if (ref === undefined) {
+          throw new Error('group is required: a group id or name, or null / "ungrouped" to take Flows out of their folder.');
+        }
+        const target = isUngroupedRef(ref) ? null : requireGroup(groups, ref);
+        flows = moveFlows(flows, flowIds, target ? target.id : null);
+        result = { group: target, moved_flow_ids: flowIds };
+        break;
+      }
+      default:
+        return errText(`Unknown group action "${a.action}". Use one of: ${FLOW_GROUP_ACTIONS.join(", ")}.`);
+    }
+
+    const writeResult = await writeAdvanced(client, guildId, actorId, { ...advanced, groups, flows, enabled: true });
+    return okJson({
+      guild_id: guildId,
+      ...result,
+      ...summarizeGroups(groups, flows),
+      write_result: writeResult,
+      note: `Groups are sidebar folders in the dashboard Flow Builder; they do not change how Flows run. ${SYSTEM_NOTE}`,
     });
   } catch (e) {
     return errText(e instanceof Error ? e.message : String(e));

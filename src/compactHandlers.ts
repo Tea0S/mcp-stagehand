@@ -2,6 +2,8 @@ import type { StagehandClient } from "./client.js";
 import { toolHandlers } from "./toolHandlers.js";
 import { diceResultEmbedHelpHandler } from "./tools/diceResultEmbed.js";
 import { flowCardHelpHandler } from "./tools/flowCard.js";
+import { FLOW_GROUP_ACTIONS } from "./tools/flowGroups.js";
+import { flowGroupsHandler } from "./tools/flows.js";
 import { packSystemsHandler } from "./tools/packSystems.js";
 import { recapsHandler } from "./tools/recaps.js";
 import { errText, okJson, type ToolHandler, type ToolResult } from "./tools/types.js";
@@ -416,6 +418,7 @@ export async function flowsHandler(args: unknown, client: StagehandClient): Prom
   const action = String(mergeArgs(args).action || "").trim();
   if (MUSE_TAG_ACTIONS.includes(action)) return museTagsHandler(args, client);
   if (FLOW_LOCAL_ACTIONS.has(action)) return flowCardHelpHandler(mergeArgs(args));
+  if ((FLOW_GROUP_ACTIONS as readonly string[]).includes(action)) return flowGroupsHandler(mergeArgs(args), client);
   return dispatch(FLOW_ACTIONS, "action", args, client);
 }
 
