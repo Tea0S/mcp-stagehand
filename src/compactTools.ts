@@ -40,7 +40,7 @@ export const compactToolList: Tool[] = [
   tool(
     "stagehand_catalog",
     "StageHand 2.0 engines map + feature checklist. Optional feature filter. Call before inventing write paths.",
-    { feature: { type: "string", description: "Optional feature id such as flows, claims, trackers, dice." } },
+    { feature: { type: "string", description: "Optional feature id such as flows, claims, trackers, recaps, dice." } },
     undefined,
     true
   ),

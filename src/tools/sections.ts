@@ -52,6 +52,7 @@ export const SETUP_FEATURES = [
   "birthdays",
   "mia_hiatus",
   "trackers",
+  "recaps",
 ] as const;
 
 export type SetupFeature = (typeof SETUP_FEATURES)[number];
@@ -423,6 +424,40 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
     tips: [
       "Prefer muse_id on subject rows when MultiMuse ids are known.",
       "Discover live routes via stagehand_capability_catalog feature=trackers.",
+    ],
+  },
+  recaps: {
+    write_via: [
+      "stagehand_recaps action=config_set",
+      "stagehand_recaps action=collect",
+      "stagehand_recaps action=publish",
+      "stagehand_recaps action=retry",
+    ],
+    required_ids: [
+      "guild_id",
+      "destination_forum_id",
+      "source channel_id (forum_messages / forum_threads) or recap_id (recap_posts)",
+    ],
+    required_assets: [],
+    optional: [
+      "cutoff_time + timezone",
+      "weekday + publish_time (weekly)",
+      "title_template + header_template + legacy_title_templates",
+      "sections + writer_instructions",
+      "alert_channel_id",
+    ],
+    ask_user_if_missing: [
+      "Destination forum channel id",
+      "Source forum channel id(s)",
+      "Daily or weekly cadence, cutoff time, and IANA timezone",
+      "Title/header templates, section headings, and writer instructions",
+    ],
+    discord_first_publish_notes: [
+      "Live bot engine — StageHand bot must be online. Configure with stagehand_recaps action=config_set, then run status → collect → publish (or retry).",
+    ],
+    tips: [
+      "Use stagehand_recaps action=status|collect|publish|retry|config|config_set.",
+      "Cite only thread ids from collect's sources_index; StageHand posts the opening header, bold titles, -# <#thread> subtext lines, and splits replies under 2,000 chars.",
     ],
   },
 };

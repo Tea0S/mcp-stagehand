@@ -7,6 +7,10 @@ export const ENGINE_MAP = {
     { id: "flows", job: "When X → do Y; glue and automation across other engines" },
     { id: "claims", job: "Large structured pools of world/state records" },
     { id: "trackers", job: "Ongoing RP meters, clocks, and seasons" },
+    {
+      id: "recaps",
+      job: "Scheduled forum recaps — StageHand collects, paginates, publishes, verifies and dedupes; external writer drafts",
+    },
     { id: "calendar", job: "Shared in-fiction time substrate" },
     { id: "lore", job: "Panels — how lore/world is presented in Discord" },
     { id: "indexes", job: "Directory / outline posts (Forum / Group / Layered)" },
