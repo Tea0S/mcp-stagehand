@@ -93,12 +93,29 @@ export const compactToolList: Tool[] = [
   ),
   tool(
     "stagehand_flows",
-    "Flows engine (glue). action: list|get|upsert|delete|node_catalog|card|groups|group_create|group_rename|group_delete|group_reorder|group_move|muse_tags|muse_tags_ensure|muse_tag_create|muse_tag_update|muse_tag_delete. " +
+    "Flows engine (glue). action: list|get|upsert|delete|node_catalog|card|run|run_status|groups|group_create|group_rename|group_delete|group_reorder|group_move|muse_tags|muse_tags_ensure|muse_tag_create|muse_tag_update|muse_tag_delete. " +
+      "run starts a Flow now — only Flows whose trigger is \"API request\" (event type api_call; config inputs [{name, required?, default?}], outputs, requires_muse) can run; staff opt a Flow in by giving it that trigger. Read it with action=get first. " +
+      "run args: flow_id, muse_id (MultiMuse muse id — never a display name; required when requires_muse), variables {name: string|number|bool} using only the declared inputs, request_id (1-120 chars A-Za-z0-9._:-; reuse the same one when retrying so the Flow runs once — a repeat returns the first result), optional user_id / channel_id / thread_id (Discord ids as strings), wait_seconds 0-25. " +
+      "Answers status completed|failed with outputs in variables, posted messages and error; status running (202) means it outlasted the wait — poll run_status (flow_id, request_id, optional wait_seconds) until completed|failed. Errors come back with http_status and error code (flow_not_found, not_api_flow, flow_disabled, request_id_reused, unknown_variable, missing_variable, muse_required, too_many_runs). " +
       "Groups = the dashboard Flow Builder's sidebar folders (organization only; they never change how a Flow runs). groups lists folders with their Flows. group_create args.name (+ optional flow_ids to file them). group_rename args.group (id or name) + name. group_delete args.group — its Flows move to Ungrouped, nothing is deleted. group_reorder args.order = group ids/names top-first. group_move args.flow_ids (or flow_id) + group (id/name, or null/'ungrouped'). upsert also takes args.group (id or name; created when missing; null = Ungrouped) — omit it to keep the Flow's current folder. Flows in a system tab show under that system regardless of folder. " +
       "card = local reference for custom Components V2 cards on channel_message / forum_thread_create / message_edit / message_upsert_pinned / card_attach (config.card): blocks heading|text|fields|meter|muses|spotlight|section|image|gallery|buttons|menu|select|details|divider, actions that start a Flow (trigger card_action), show_if conditions, Variables, and starters (args.starter record_card|hunger_status|level_up|match_result|group_intro|announcement); pass args.card to check a draft. upsert warns about card problems. " +
       "muse_tag* manage the server's MultiMuse muse tags (used by muse_tag_assign, prompt_create_muse tags, server_muse_pick tag_filter): muse_tags_ensure args.labels adds missing names before you save a Flow — never send staff to MultiMuse /server setup. Compose with Claims/Trackers/Calendar/Panels/Dice. " +
       "Dice in Flows: the 'dice_rolled' event reacts to any roll (filters preset/button/outcome/source/meter_id; vars {roll_total} {roll_natural} {roll_rolls} {roll_outcome} {roll_label}, muse in {selected_muse_key}/{muse_id}); the 'dice_roll' action rolls mid-flow (inline dice + custom_outcomes ranges like {\"1-5\":\"Frenzy\",\"13+\":\"Sated\"}, or preset+button) and posts in the trigger thread, then branch with a Value equals check on {roll_outcome}.",
-    { ...guild, ...actor, action: { type: "string" }, flow_id: { type: "string" }, ...argsObj },
+    {
+      ...guild,
+      ...actor,
+      action: { type: "string" },
+      flow_id: { type: "string" },
+      muse_id: { type: "string", description: "run: MultiMuse muse id (identity key), never a display name." },
+      variables: {
+        type: "object",
+        additionalProperties: { type: ["string", "number", "boolean"] },
+        description: "run: values for the Flow's declared API inputs.",
+      },
+      request_id: { type: "string", description: "run / run_status: idempotency key; reuse it when retrying." },
+      wait_seconds: { type: "number", description: "run / run_status: seconds to wait for the outcome (0-25)." },
+      ...argsObj,
+    },
     ["action"]
   ),
   tool(

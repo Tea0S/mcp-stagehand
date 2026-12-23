@@ -28,7 +28,7 @@ function copy(src: Record<string, unknown>, keys: string[]): Record<string, unkn
 }
 
 /** 409 / 422 / 502 bodies carry `problems` and `next_action` the writer needs — return them as data, flagged. */
-function apiFailure(e: StagehandApiError): ToolResult {
+export function apiFailure(e: StagehandApiError): ToolResult {
   try {
     const data = JSON.parse(e.body);
     return { ...okJson({ http_status: e.status, ...asRecord(data) }), isError: true };

@@ -3,6 +3,7 @@ import { toolHandlers } from "./toolHandlers.js";
 import { diceResultEmbedHelpHandler } from "./tools/diceResultEmbed.js";
 import { flowCardHelpHandler } from "./tools/flowCard.js";
 import { FLOW_GROUP_ACTIONS } from "./tools/flowGroups.js";
+import { FLOW_RUN_ACTIONS, flowRunHandler } from "./tools/flowRun.js";
 import { flowGroupsHandler } from "./tools/flows.js";
 import { packSystemsHandler } from "./tools/packSystems.js";
 import { recapsHandler } from "./tools/recaps.js";
@@ -419,6 +420,7 @@ export async function flowsHandler(args: unknown, client: StagehandClient): Prom
   if (MUSE_TAG_ACTIONS.includes(action)) return museTagsHandler(args, client);
   if (FLOW_LOCAL_ACTIONS.has(action)) return flowCardHelpHandler(mergeArgs(args));
   if ((FLOW_GROUP_ACTIONS as readonly string[]).includes(action)) return flowGroupsHandler(mergeArgs(args), client);
+  if ((FLOW_RUN_ACTIONS as readonly string[]).includes(action)) return flowRunHandler(mergeArgs(args), client);
   return dispatch(FLOW_ACTIONS, "action", args, client);
 }
 
