@@ -329,6 +329,21 @@ export async function trackersHandler(args: unknown, client: StagehandClient): P
         })
       );
     }
+    if (action === "meter_subjects") {
+      const meterId = String(a.meter_id || "").trim();
+      if (!meterId) return errText("meter_id required (see action=meters)");
+      const query: Record<string, string> = {};
+      for (const key of ["q", "sort", "order", "limit", "offset"]) {
+        const v = a[key];
+        if ((typeof v === "string" && v.trim()) || typeof v === "number") query[key] = String(v).trim();
+      }
+      return okJson(
+        await client.getJson(
+          `/v1/stagehand/live/guilds/${guildId}/meters/${encodeURIComponent(meterId)}/subjects`,
+          Object.keys(query).length ? query : undefined
+        )
+      );
+    }
     if (action === "meter_subject_get" || action === "meter_subject_upsert") {
       const meterId = String(a.meter_id || "").trim();
       if (!meterId) return errText("meter_id required (see action=meters)");
@@ -350,7 +365,7 @@ export async function trackersHandler(args: unknown, client: StagehandClient): P
       return okJson(await client.postJson(base, body));
     }
     return errText(
-      "Unknown action. Use list|upsert|delete|settings|meters|meter_upsert|meter_subject_get|meter_subject_upsert."
+      "Unknown action. Use list|upsert|delete|settings|meters|meter_upsert|meter_subjects|meter_subject_get|meter_subject_upsert."
     );
   } catch (e) {
     return errText(e instanceof Error ? e.message : String(e));

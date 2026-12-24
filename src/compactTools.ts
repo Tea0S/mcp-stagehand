@@ -178,7 +178,8 @@ export const compactToolList: Tool[] = [
   ),
   tool(
     "stagehand_trackers",
-    "Trackers engine. action: list|upsert|delete|settings|meters|meter_upsert|meter_subject_get|meter_subject_upsert. Live bot APIs; may be guild-gated. " +
+    "Trackers engine. action: list|upsert|delete|settings|meters|meter_upsert|meter_subjects|meter_subject_get|meter_subject_upsert. Live bot APIs; may be guild-gated. " +
+      "meter_subjects (meter_id; optional q = name filter, sort = name|updated|<field>, order = asc|desc, limit <= 500, offset) lists every muse on a meter in one call with muse_id, display_name, values and living-card message ids. Use it instead of looping meter_subject_get — e.g. to find a player's muses on a meter, intersect with their MultiMuse muse ids. " +
       "meter_subject_get (meter_id, muse_id) reads one muse's meter values, change history and living-card message ids. " +
       "meter_subject_upsert (meter_id, muse_id; optional label, values = set exact numbers, adjust = deltas, publish_card, pin, thread_id) adds a muse at the meter's field defaults, changes values, and with publish_card/pin posts or refreshes that muse's living card — the same Discord message each time (it lives in the muse's linked thread unless thread_id is given; pin implies publish_card and needs Manage Messages). Always pass muse_id, never a display name. " +
       "A meter's card (card.body template, card.actions, owner_only, card.banner_url) is set through meter_upsert with skipIfExists=false. card.banner_url is an https picture shown full width across the top of every muse's card: ask the user for the art, upload it with stagehand_upload_asset kind=ifttt_static, and use the returned url. card.actions buttons are either flow buttons ({id,label,flow_id}) that start a Flow with the 'Meter card button' event, or dice buttons that roll in the muse's thread. Prefer pointing a dice button at a Dice-tab preset ({id,label,kind:\"dice\",dice_preset,dice_button,flow_id?}; read stagehand_dice presets_live for keys and button labels) — the preset's dice, modifier, outcomes and result look are read live on every press. Inline form: {id,label,kind:\"dice\",dice_notation,modifier?,custom_outcomes?,dice_format?,dice_result_embed?,face_weights?,flow_id?}. custom_outcomes keys are totals or ranges ({\"1-5\":\"Frenzy\",\"13+\":\"Sated\"}). A dice button with flow_id then runs that Flow with {roll_total} {roll_natural} {roll_rolls} {roll_outcome} {roll_formula}; without flow_id the roll fires the 'Dice rolled' flow event (source meter_card, filter by meter_id). Flows can also roll mid-run with the dice_roll action. " +
@@ -193,7 +194,7 @@ export const compactToolList: Tool[] = [
       ...actor,
       action: { type: "string" },
       tracker_id: { type: "string" },
-      meter_id: { type: "string", description: "Meter id for meter_subject_get / meter_subject_upsert." },
+      meter_id: { type: "string", description: "Meter id for meter_subjects / meter_subject_get / meter_subject_upsert." },
       muse_id: { type: "string", description: "MultiMuse muse id (identity key) for meter_subject_*." },
       ...argsObj,
     },
