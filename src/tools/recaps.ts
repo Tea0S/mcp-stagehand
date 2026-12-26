@@ -27,6 +27,29 @@ function copy(src: Record<string, unknown>, keys: string[]): Record<string, unkn
   return out;
 }
 
+/** ChatGPT truncates tool results around 60 KB; pretty-printed 40k pages landed on that cap and arrived blank. */
+const COLLECT_PAGE_CHARS = 12000;
+const COLLECT_PAGE_CHARS_MAX = 16000;
+
+function collectMaxChars(raw: unknown): number {
+  const n = typeof raw === "number" ? raw : Number(raw);
+  if (!Number.isFinite(n) || n <= 0) return COLLECT_PAGE_CHARS;
+  return Math.max(8000, Math.min(COLLECT_PAGE_CHARS_MAX, Math.trunc(n)));
+}
+
+function okJsonCompact(data: unknown): ToolResult {
+  return { content: [{ type: "text", text: JSON.stringify(data) }] };
+}
+
+function collectLooksBlank(data: Record<string, unknown>): boolean {
+  const status = String(data.status || "");
+  if (status === "published" || status === "collecting" || status === "waiting") return false;
+  const pages = Number(data.total_pages);
+  const content = data.content;
+  if (Number.isFinite(pages) && pages > 0 && (typeof content !== "string" || !content.trim())) return true;
+  return false;
+}
+
 /** 409 / 422 / 502 bodies carry `problems` and `next_action` the writer needs — return them as data, flagged. */
 export function apiFailure(e: StagehandApiError): ToolResult {
   try {
@@ -68,7 +91,8 @@ export async function recapsHandler(args: unknown, client: StagehandClient): Pro
     const url = `${base}/${encodeURIComponent(recapId)}/${action}`;
     let body: Record<string, unknown>;
     if (action === "collect") {
-      body = copy(a, ["period", "page", "max_chars", "wait_seconds"]);
+      body = copy(a, ["period", "page", "wait_seconds"]);
+      body.max_chars = collectMaxChars(a.max_chars);
       if (truthy(a.allow_partial)) body.allow_partial = true;
     } else if (action === "retry") {
       body = copy(a, ["period", "wait_seconds"]);
@@ -79,7 +103,18 @@ export async function recapsHandler(args: unknown, client: StagehandClient): Pro
       if (truthy(a.force)) body.force = true;
       if (truthy(a.allow_unknown_sources)) body.allow_unknown_sources = true;
     }
-    return okJson(await client.postJson(url, body));
+    const data = asRecord(await client.postJson(url, body));
+    if (action === "collect" && collectLooksBlank(data)) {
+      return {
+        ...okJsonCompact({
+          ...data,
+          error: "blank_page",
+          detail: "Collect returned a page with no content. Call collect again for the same page; do not treat this as the end of the material.",
+        }),
+        isError: true,
+      };
+    }
+    return okJsonCompact(data);
   } catch (e) {
     if (e instanceof StagehandApiError && e.status >= 400 && e.status !== 401 && e.status !== 403) return apiFailure(e);
     return errText(e instanceof Error ? e.message : String(e));

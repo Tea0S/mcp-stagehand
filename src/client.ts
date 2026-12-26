@@ -119,7 +119,10 @@ export class StagehandClient {
         ""
       );
     }
-    const res = await this.apiFetch(input, init);
+    const res = await fetch(input, {
+      ...init,
+      signal: init.signal ?? AbortSignal.timeout(90_000),
+    });
     noteUpstreamStatus(res.status, res.headers.get("retry-after"));
     return res;
   }

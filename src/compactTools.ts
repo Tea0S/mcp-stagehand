@@ -203,7 +203,7 @@ export const compactToolList: Tool[] = [
   tool(
     "stagehand_recaps",
     "Recaps engine (scheduled daily/weekly forum recaps). StageHand collects, paginates, publishes and verifies; you only read and write. " +
-      "Workflow: action=status (recap_id) → action=collect (recap_id, page 1..total_pages; 202 status=collecting means wait retry_after_seconds and call again) → write from the material following page 1 instructions → " +
+      "Workflow: action=status (recap_id) → action=collect (recap_id, page 1..total_pages; 202 status=collecting means wait retry_after_seconds and call again). Pages are kept small so the full JSON arrives; if content is empty, call collect again for that same page. Then write from the material following page 1 instructions → " +
       "action=publish (recap_id, period from collect, sections:[{title, entries:[{title, body, sources:[thread ids]}]}]) — StageHand posts the title, header and replies split under 2,000 chars. " +
       "Only cite thread ids from sources_index. A 502 / status incomplete or a timeout: call action=retry (recap_id, period) — it resumes the same post, never duplicates. Done only when status is published (verified). " +
       "config / config_set (recaps:[...] merged by id, delete:[ids]) edit schedules, forums, titles and writer instructions. action aliases: recap_status|recap_collect|recap_publish|recap_retry.",
