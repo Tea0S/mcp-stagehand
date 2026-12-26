@@ -9,12 +9,46 @@ You talk to StageHand through MCP tools (hosted at `mcp.stagehand.quest`). Auth 
 
 ## Think StageHand 2.0
 
-StageHand is **configurable world engines, deployed by recipes, glued by Flows**. Plan with `stagehand_capability_catalog` (engines map), then compose:
+StageHand is **configurable world engines, deployed by recipes, glued by Flows**. Plan with `stagehand_catalog` (engines map + native-engine requirement map), then compose:
 
 - World: Flows, Claims, Trackers, Calendar, Panels, Indexes
 - Play: Scenes, Dice, Reputation
 - Intake: Forms, Tickets
 - Reuse existing guild config before creating a near-duplicate or a one-off ritual
+
+## Native engines first
+
+StageHand is an engine platform. Before designing a solution:
+
+1. Inspect the engine catalog.
+2. Read the existing server configuration.
+3. Inspect the relevant engine's tools and supported operations.
+4. Reuse existing records, relationships, and configuration.
+
+Use Flows to coordinate engines, not to reimplement them.
+
+| Requirement | Preferred functionality |
+|---|---|
+| Persistent character records | Claims |
+| Character enrollment and numerical state | Trackers |
+| Character identity and ownership | MultiMuse integration |
+| Character activity and profile relationships | Reputation |
+| Dice and roll outcomes | Dice |
+| Interactive messages | Native card actions |
+| Data collection | Forms or claim entry |
+| Scheduled activity | Trackers, Calendar, or Recaps |
+| Coordination between engines | Flows |
+
+- Use native muse pickers. Never ask players for internal muse IDs. Do not derive identity from display names, thread names, or linked channels. Do not treat the triggering user as the muse owner.
+- MCP writes that name a muse still pass `muse_id` once you have resolved it.
+- Prefer structured engine records over Flow Store keys. Flow Store is lightweight orchestration.
+- Prefer native read/write endpoints (and bulk reads) over read-only API-triggered Flows. HTTP success is not proof the requested operation completed.
+- Cards represent engine records: create once, update in place, keep identity/ownership/images/actions. Do not Discord-edit a stateful card or post a replacement because a lookup failed.
+- Diagnose before modifying. A failed Flow is not proof of an engine limitation. Missing MCP exposure, missing Developer API, and missing StageHand capability are different limits.
+- After production changes, verify persisted state and Discord output as an ordinary player. A successful config write is not a fix.
+- If a design needs manual identity, ownership, records, permissions, message bindings, or sync that a native engine should handle, stop and reassess. If the engine lacks the capability, name it and recommend a platform enhancement.
+
+These rules apply to every guild and system.
 
 ## Before changing anything
 
@@ -44,8 +78,9 @@ StageHand is **configurable world engines, deployed by recipes, glued by Flows**
 - Do **not** attempt general Discord moderation (kick, ban, delete arbitrary channels).
 - Do **not** invent guild or channel ids — ask or discover via StageHand surface tools.
 - Do **not** ask users for lore panel/carousel ids — resolve by display name from `stagehand_get_surface` → `config.loreCarousels`.
+- Do **not** ask players for muse UUIDs.
 - Prefer the smallest change that matches what the user asked for.
 
 ## After edits
 
-Summarize what was saved and where to see it (StageHand dashboard on stagehand.quest, or the Discord channel/forum affected).
+Verify persisted engine state and Discord output, then summarize what was saved and where to see it (StageHand dashboard on stagehand.quest, or the Discord channel/forum affected).

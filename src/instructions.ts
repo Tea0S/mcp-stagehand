@@ -2,9 +2,12 @@
  * MCP initialize.instructions — hosts inject this so agents plan before tools.
  * Keep compact: ChatGPT loads this plus every advertised tool schema.
  */
+import { NATIVE_ENGINE_INSTRUCTION_LINES } from "./nativeEngines.js";
+
 export const SERVER_INSTRUCTIONS = [
   "StageHand MCP configures StageHand where the user has Manage Server.",
   "Think StageHand 2.0: engines (Flows, Claims, Trackers, Recaps, Calendar, Panels, Indexes) glued by Flows. Play loops: Scenes, Dice, Reputation.",
+  ...NATIVE_ENGINE_INSTRUCTION_LINES,
   "Tools are multiplexed. Pass action or op plus args. Do not invent unlisted tool names.",
   "Plan: stagehand_list_guilds → stagehand_catalog → stagehand_get_surface → reuse existing config.",
   "Browse recipes with stagehand_packs. Apply packs in the dashboard, then rebind channels/roles.",

@@ -1,5 +1,11 @@
 import { z } from "zod";
 import type { StagehandClient } from "../client.js";
+import {
+  NATIVE_ENGINE_AGENT_INSTRUCTIONS,
+  overlayEnginesMap,
+  overlayFeatureGuidance,
+  withNativeEngines,
+} from "../nativeEngines.js";
 import { ENGINE_MAP } from "./engines.js";
 import {
   SETUP_FEATURES,
@@ -15,6 +21,7 @@ const AGENT_INSTRUCTIONS = [
   "Discord ops: stagehand_discord op=capabilities first, then the matching op. Tools are multiplexed — pass action/op plus args.",
   "Prefer stagehand_catalog when exploring what StageHand can configure. Browse recipes with stagehand_packs.",
   "Think StageHand 2.0 engines glued by Flows. Read the guild surface and reuse existing config before creating near-duplicates.",
+  ...NATIVE_ENGINE_AGENT_INSTRUCTIONS,
   "Dice: stagehand_dice action=presets_live, config.dicePresets, and stagehand_muse_dice first. Reuse a matching guild or character-sheet preset. Do not mint a hyper-specific one-roll or per-character preset unless the user asked for a new reusable preset and nothing existing fits.",
   "Dice custom embeds: stagehand_dice action=result_embed for formats, {{variables}}, default result_embed, and optional draft normalize. format=custom uses preset.result_embed with optional button override; image_slot is dice faces only.",
   "Flow cards: stagehand_flows action=card for config.card blocks (meter, fields, spotlight, muses, buttons, menu, select, details, …), show_if, Variables, and starters; pass args.card to check a draft before upsert.",
@@ -76,10 +83,10 @@ export async function setupRequirementsHandler(
       }>("/v1/stagehand/catalog/features", { feature });
       const features = normalizeFeatures(live?.features);
       if (features.length > 0 && !live?.error) {
-        row = features[0]!;
+        row = overlayFeatureGuidance(features[0]!, localFeatureRow(feature));
         source = "live";
         version = live?.version != null ? String(live.version) : null;
-        if (live?.engines) engines = live.engines;
+        if (live?.engines) engines = overlayEnginesMap(live.engines, ENGINE_MAP as unknown as Record<string, unknown>);
         if (Array.isArray(live?.agent_instructions)) {
           liveInstructions = live.agent_instructions as string[];
         }
@@ -96,14 +103,16 @@ export async function setupRequirementsHandler(
       );
     }
     const { id: _id, ...rest } = row;
-    return okJson({
-      feature,
-      ...rest,
-      source,
-      version,
-      engines,
-      agent_instructions: [...liveInstructions, ...AGENT_INSTRUCTIONS],
-    });
+    return okJson(
+      withNativeEngines({
+        feature,
+        ...rest,
+        source,
+        version,
+        engines,
+        agent_instructions: [...liveInstructions, ...AGENT_INSTRUCTIONS],
+      })
+    );
   } catch (e) {
     return errText(e instanceof Error ? e.message : String(e));
   }
@@ -128,16 +137,23 @@ export async function capabilityCatalogHandler(
       if (live?.error === "unknown_feature") {
         return errText(`Unknown feature: ${a.feature}`);
       }
-      return okJson({
-        ...live,
-        source: "live",
-        agent_instructions: [
-          ...(Array.isArray(live?.agent_instructions)
-            ? (live.agent_instructions as string[])
-            : []),
-          ...AGENT_INSTRUCTIONS,
-        ],
-      });
+      const liveFeatures = normalizeFeatures(live?.features).map((row) =>
+        overlayFeatureGuidance(row, localFeatureRow(String(row.id)))
+      );
+      return okJson(
+        withNativeEngines({
+          ...live,
+          features: liveFeatures.length ? liveFeatures : live.features,
+          engines: overlayEnginesMap(live.engines, ENGINE_MAP as unknown as Record<string, unknown>),
+          source: "live",
+          agent_instructions: [
+            ...(Array.isArray(live?.agent_instructions)
+              ? (live.agent_instructions as string[])
+              : []),
+            ...AGENT_INSTRUCTIONS,
+          ],
+        })
+      );
     } catch {
       const ids = a.feature
         ? [a.feature]
@@ -150,16 +166,18 @@ export async function capabilityCatalogHandler(
       if (a.feature && features.length === 0) {
         return errText(`Unknown feature: ${a.feature}`);
       }
-      return okJson({
-        version: null,
-        count: features.length,
-        features,
-        source: "local_fallback",
-        discord_bot_capabilities: "/v1/stagehand/discord/bot-capabilities",
-        engines: ENGINE_MAP,
-        agent_instructions: [...AGENT_INSTRUCTIONS],
-        note: "Control plane catalog unreachable — using local MCP fallback. Redeploy StageHand/CP catalogs for newest modules (e.g. trackers).",
-      });
+      return okJson(
+        withNativeEngines({
+          version: null,
+          count: features.length,
+          features,
+          source: "local_fallback",
+          discord_bot_capabilities: "/v1/stagehand/discord/bot-capabilities",
+          engines: ENGINE_MAP,
+          agent_instructions: [...AGENT_INSTRUCTIONS],
+          note: "Control plane catalog unreachable — using local MCP fallback. Redeploy StageHand/CP catalogs for newest modules (e.g. trackers).",
+        })
+      );
     }
   } catch (e) {
     return errText(e instanceof Error ? e.message : String(e));

@@ -104,7 +104,7 @@ const _rawToolList: Tool[] = [
   {
     name: "stagehand_setup_requirements",
     description:
-      "BEFORE writing StageHand config for a vague user request: returns required Discord ids, assets to ask for, and which tools to use (live control-plane catalog with local fallback). Resolve the server with stagehand_list_guilds when the user gives a display name. Ask for missing channel/role ids or images only after listing — never invent snowflakes. For live Discord channel/role/message changes use stagehand_discord_* (check stagehand_discord_bot_capabilities first).",
+      "BEFORE writing StageHand config for a vague user request: returns required Discord ids, assets to ask for, which tools to use, and native-engine guidance (live control-plane catalog with local fallback). Map the request onto Claims, Trackers, Dice, Forms, Reputation, Calendar, or Recaps before designing a Flow. Resolve the server with stagehand_list_guilds when the user gives a display name. Ask for missing channel/role ids or images only after listing — never invent snowflakes. Never ask players for muse UUIDs. For live Discord channel/role/message changes use stagehand_discord_* (check stagehand_discord_bot_capabilities first).",
     inputSchema: {
       type: "object",
       properties: {
@@ -120,7 +120,7 @@ const _rawToolList: Tool[] = [
   {
     name: "stagehand_capability_catalog",
     description:
-      "List StageHand features/modules plus the StageHand 2.0 engines map (write paths, required ids, tips). Call before inventing workflows. Optional feature filter. Prefer this over guessing; node types still come from stagehand_flow_node_catalog. Reuse existing guild config.",
+      "List StageHand features/modules plus the StageHand 2.0 engines map and native-engine requirement map (write paths, required ids, tips). Call before inventing workflows or Flows. Optional feature filter. Prefer this over guessing; node types still come from stagehand_flow_node_catalog. Reuse existing guild config. Flows coordinate engines; they do not replace them.",
     inputSchema: {
       type: "object",
       properties: {
@@ -152,7 +152,7 @@ const _rawToolList: Tool[] = [
   {
     name: "stagehand_get_surface",
     description:
-      "Read StageHand guild surface under config (indexes, lore, forms, dice, roles, tickets, flows, etc.). Always read before creating or merging config — reuse existing dice presets, indexes, panels, and flows. For \"which forums lack an index\" prefer stagehand_list_indexes.",
+      "Read StageHand guild surface under config (indexes, lore, forms, dice, roles, tickets, flows, claims, trackers, etc.). Always read before creating or merging config — reuse existing dice presets, indexes, panels, claim pools, trackers, and flows. Do not invent parallel Flow Store state for records an engine already holds. For \"which forums lack an index\" prefer stagehand_list_indexes.",
     inputSchema: { type: "object", properties: { ...guildIdProp } },
   },
   {
@@ -344,7 +344,7 @@ const _rawToolList: Tool[] = [
   {
     name: "stagehand_flow_upsert",
     description:
-      "Create/update a Flow Builder flow. Use node catalog first. For welcome/accept: custom_slash_command + slash_options → roles → lore_panel_post (resolve panel by name from surface).",
+      "Create/update a Flow Builder flow that coordinates native engines. Use node catalog first. Do not reimplement Claims, Trackers, Dice, Forms, or living cards in Flow Store. For welcome/accept: custom_slash_command + slash_options → roles → lore_panel_post (resolve panel by name from surface). Player muse choice uses slash option type muse or a native picker.",
     inputSchema: {
       type: "object",
       properties: { ...guildIdProp, ...actorIdProp, flow: { type: "object" } },
@@ -363,7 +363,7 @@ const _rawToolList: Tool[] = [
   {
     name: "stagehand_flow_node_catalog",
     description:
-      "List Flow Builder node types before designing a flow (live from StageHand; local fallback if bot/CP is down). Includes lore_panel_post, lore_carousel_post, slash_options, value_equals, member_has_role.",
+      "List Flow Builder node types before designing a flow (live from StageHand; local fallback if bot/CP is down). Includes native muse pickers, claim/tracker nodes, lore_panel_post, lore_carousel_post, slash_options, value_equals, member_has_role. Prefer those engine nodes over store_set workarounds.",
     inputSchema: {
       type: "object",
       properties: {
@@ -692,7 +692,7 @@ const _rawToolList: Tool[] = [
   {
     name: "stagehand_lookup_claim",
     description:
-      "Look up one claim in a pool by muse name, label, or value fragment (e.g. pool=phone, query=Luné). Returns claimId when present.",
+      "Look up one claim in a pool by muse id, label, or value fragment (e.g. pool=phone, query=Luné). Prefer muse_id when known; display-name query is fallback only. Returns claimId when present.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1645,7 +1645,8 @@ const _rawToolList: Tool[] = [
   },
   {
     name: "stagehand_discord_edit_message",
-    description: "Edit a message previously sent by StageHand.",
+    description:
+      "Edit a message previously sent by StageHand. Do not use this to simulate a stateful Claims/Trackers/Flow card — refresh that card through the engine or Flow message_edit on the bound message.",
     inputSchema: {
       type: "object",
       properties: {

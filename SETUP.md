@@ -4,7 +4,7 @@ Player-facing guide (same content): [https://stagehand.quest/docs/stagehand/mcp]
 
 **You do not need Node.js** for the normal path. StageHand hosts the MCP at `https://mcp.stagehand.quest/mcp`.
 
-The MCP can configure most StageHand modules (forms, roles, dice, indexes, lore, Flows, …). It will ask for channel/role ids and image files when needed. It does **not** do general Discord moderation — see [capabilities](https://stagehand.quest/docs/stagehand/mcp-capabilities).
+The MCP can configure most StageHand modules (forms, roles, dice, indexes, lore, Claims, Trackers, Flows, …). Assistants are instructed to use native engines first and to treat Flows as coordination, not a replacement for those engines. It will ask for channel/role ids and image files when needed. It does **not** do general Discord moderation — see [capabilities](https://stagehand.quest/docs/stagehand/mcp-capabilities).
 
 ## 1. Open MCPs
 

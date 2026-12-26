@@ -39,11 +39,14 @@ export const ENGINE_MAP = {
   ],
   legacy: ["ifttt_rules"],
   compose: [
-    "Prefer Flows to trigger, read, or write other engines.",
+    "Native engines first: inspect catalog, surface, that engine's operations, and existing records before designing.",
+    "Use Flows to coordinate engines, not to reimplement Claims, Trackers, Dice, Forms, Reputation, Calendar, or living cards.",
+    "Persistent records → Claims; enrollment and numbers → Trackers; identity/ownership → MultiMuse; activity → Reputation; rolls → Dice; interactive messages → native card actions; intake → Forms or claim entry; schedules → Trackers, Calendar, or Recaps.",
     "Genre feel comes from recipes (tracker defs, claim schemas, dice presets, flow JSON), not new modules.",
     "Reuse existing guild config before creating near-duplicates.",
     "Birthdays / gestation clocks → Trackers recipes when designing new setups.",
     "Rules & Watchers (ifttt_rules) is legacy; prefer converting to Flows.",
     "Mailboxes absorb toward Claims + Flows; Info Display toward Flows.",
+    "Flow Store is orchestration only — not a database for character records, enrollment, or ownership.",
   ],
 } as const;

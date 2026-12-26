@@ -96,7 +96,10 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
     discord_first_publish_notes: [
       "Upsert the form with at least one button and button_channel_id, then stagehand_forms_post_panel.",
     ],
-    tips: ["Resolve channel ids with stagehand_list_channels."],
+    tips: [
+      "Resolve channel ids with stagehand_list_channels.",
+      "Forms are the native intake path. Do not rebuild form answers as Flow Store keys.",
+    ],
   },
   dice: {
     write_via: [
@@ -243,6 +246,7 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
     ask_user_if_missing: ["How reputation should work (tiers, visible where)"],
     discord_first_publish_notes: [],
     tips: [
+      "Reputation owns character activity and profile relationships. Read with stagehand_live action=reputation; do not rebuild that history in Flow Store.",
       'Opt-in: display.history_collapsible "on" posts linked reputation cards as a Components V2 card with recent activity in a collapsed section. Turning it off recreates the card as a classic embed on the next refresh.',
     ],
   },
@@ -253,7 +257,9 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
     optional: ["timezone", "event channels"],
     ask_user_if_missing: ["Timezone and where events appear"],
     discord_first_publish_notes: [],
-    tips: [],
+    tips: [
+      "Calendar owns shared in-fiction time. Use stagehand_live action=calendar (or native Calendar setup) instead of Flow Store dates.",
+    ],
   },
   ticker: {
     write_via: ["stagehand_guild_update(section=ticker)", "stagehand_upload_asset(kind=scene_image) ticker slots"],
@@ -339,11 +345,15 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
     ],
     discord_first_publish_notes: [],
     tips: [
+      "Native engines first: inspect Claims, Trackers, Dice, Forms, Reputation, Calendar, Recaps, and existing cards before adding a Flow. Flows coordinate engines.",
       "Use stagehand_flow_node_catalog before inventing node types.",
+      "Player muse choice: slash option type muse, server_muse_pick, or thread_muse_pick. Never ask for a muse UUID or derive identity from display names.",
+      "Flow Store is orchestration only. Persistent records belong on Claims; enrollment and numbers on Trackers.",
       "For multi-claim social-style pools: stagehand_claims_pool_settings (claimsPerSubject=multiple) before wiring assign/enter/release nodes.",
       "Welcome/accept flows: custom_slash_command + slash_options (user + string choices) → value_equals branches → roles_add_remove → lore_panel_post (track_post true).",
       "Condition type is member_has_role (not has_role).",
-      "Styled posts (hunger status, level-up, match results): stagehand_flows action=card → config.card on channel_message / forum_thread_create. Ask the user for banner/thumbnail images; muse pictures come from MultiMuse automatically.",
+      "Styled posts (hunger status, level-up, match results): stagehand_flows action=card → config.card on channel_message / forum_thread_create. Ask the user for banner/thumbnail images; muse pictures come from MultiMuse automatically. Refresh in place; do not post a replacement card.",
+      "Do not add an api_call Flow just to read engine records — use native live endpoints.",
     ],
   },
   claims: {
@@ -374,7 +384,9 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
       "Purge/post are dry-run unless confirm=true.",
       "Defaults match legacy phone/address: one claim per muse, unique values.",
       "Claims hold structured world/character state. Inspect pools before inventing parallel one-off config.",
-      "Prefer Flows to assign, look up, or post claims.",
+      "Staff/config writes use stagehand_claims. Player Discord assign/lookup/post may use Flow claim nodes. Do not keep a second copy in Flow Store.",
+      "MCP writes pass muse_id once resolved. Never ask players for internal muse ids.",
+      "Extend settings.fieldSchema when a record needs another field instead of a second pool or Flow Store key.",
     ],
   },
   birthdays: {
@@ -409,8 +421,7 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
   },
   trackers: {
     write_via: [
-      "GET/POST/PATCH/DELETE /v1/stagehand/live/guilds/{guild_id}/trackers",
-      "PATCH /v1/stagehand/live/guilds/{guild_id}/trackers/settings",
+      "stagehand_trackers action=list|upsert|delete|settings|meters|meter_upsert|meter_subjects|meter_subject_get|meter_subject_upsert",
     ],
     required_ids: ["guild_id"],
     required_assets: [],
@@ -420,11 +431,13 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
       "Whether meters are per-muse or server-wide",
     ],
     discord_first_publish_notes: [
-      "Trackers are live bot APIs — StageHand bot must be online. Dedicated MCP CRUD tools are not shipped yet; use control-plane live routes or the dashboard.",
+      "Trackers are live bot APIs — StageHand bot must be online. Configure with stagehand_trackers. Living cards refresh in place via meter_subject_upsert publish_card.",
     ],
     tips: [
-      "Prefer muse_id on subject rows when MultiMuse ids are known.",
-      "Discover live routes via stagehand_capability_catalog feature=trackers.",
+      "Trackers own enrollment and numerical state. Do not keep enrollment flags or meter values in Flow Store or extra Claims.",
+      "MCP writes pass muse_id. Resolve display names from meter_subjects; never ask players for UUIDs.",
+      "List every muse on a meter with meter_subjects (bulk) instead of looping meter_subject_get.",
+      "Discover live routes via stagehand_catalog feature=trackers.",
     ],
   },
   recaps: {

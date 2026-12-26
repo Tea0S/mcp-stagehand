@@ -39,7 +39,7 @@ export const compactToolList: Tool[] = [
   tool("stagehand_auth_check", "Verify StageHand MCP auth. Call when setup fails.", { ...guild }, undefined, true),
   tool(
     "stagehand_catalog",
-    "StageHand 2.0 engines map + feature checklist. Optional feature filter. Call before inventing write paths.",
+    "StageHand 2.0 engines map, native-engine requirement map, and feature checklist. Optional feature filter. Call before inventing write paths or Flows.",
     { feature: { type: "string", description: "Optional feature id such as flows, claims, trackers, recaps, dice." } },
     undefined,
     true
@@ -51,7 +51,7 @@ export const compactToolList: Tool[] = [
     undefined,
     true
   ),
-  tool("stagehand_get_surface", "Read guild StageHand config. Reuse existing rows before writing.", { ...guild }, undefined, true),
+  tool("stagehand_get_surface", "Read guild StageHand config. Reuse existing engines, records, and Flows before writing or inventing parallel state.", { ...guild }, undefined, true),
   tool("stagehand_list_channels", "List channels/roles StageHand can see. Never invent snowflakes.", { ...guild }, undefined, true),
   tool("stagehand_list_emojis", "List guild custom emojis.", { ...guild }, undefined, true),
   tool(
@@ -93,8 +93,9 @@ export const compactToolList: Tool[] = [
   ),
   tool(
     "stagehand_flows",
-    "Flows engine (glue). action: list|get|upsert|delete|node_catalog|card|run|run_status|groups|group_create|group_rename|group_delete|group_reorder|group_move|muse_tags|muse_tags_ensure|muse_tag_create|muse_tag_update|muse_tag_delete. " +
-      "run starts a Flow now — only Flows whose trigger is \"API request\" (event type api_call; config inputs [{name, required?, default?}], outputs, requires_muse) can run; staff opt a Flow in by giving it that trigger. Read it with action=get first. " +
+    "Flows engine (glue — coordinate native engines; do not reimplement Claims, Trackers, Dice, Forms, Reputation, or living cards). action: list|get|upsert|delete|node_catalog|card|run|run_status|groups|group_create|group_rename|group_delete|group_reorder|group_move|muse_tags|muse_tags_ensure|muse_tag_create|muse_tag_update|muse_tag_delete. " +
+      "Inspect catalog, surface, and the target engine before designing. Player muse choice uses native pickers / slash option type muse; never ask players for muse UUIDs or derive identity from display names. Flow Store is orchestration only. " +
+      "run starts a Flow now — only Flows whose trigger is \"API request\" (event type api_call; config inputs [{name, required?, default?}], outputs, requires_muse) can run; staff opt a Flow in by giving it that trigger. Prefer native read/write endpoints over a read-only api_call Flow. HTTP completed is not the same as the requested engine operation succeeding. Read it with action=get first. " +
       "run args: flow_id, muse_id (MultiMuse muse id — never a display name; required when requires_muse), variables {name: string|number|bool} using only the declared inputs, request_id (1-120 chars A-Za-z0-9._:-; reuse the same one when retrying so the Flow runs once — a repeat returns the first result), optional user_id / channel_id / thread_id (Discord ids as strings), wait_seconds 0-25. " +
       "Answers status completed|failed with outputs in variables, posted messages and error; status running (202) means it outlasted the wait — poll run_status (flow_id, request_id, optional wait_seconds) until completed|failed. Errors come back with http_status and error code (flow_not_found, not_api_flow, flow_disabled, request_id_reused, unknown_variable, missing_variable, muse_required, too_many_runs). " +
       "Groups = the dashboard Flow Builder's sidebar folders (organization only; they never change how a Flow runs). groups lists folders with their Flows. group_create args.name (+ optional flow_ids to file them). group_rename args.group (id or name) + name. group_delete args.group — its Flows move to Ungrouped, nothing is deleted. group_reorder args.order = group ids/names top-first. group_move args.flow_ids (or flow_id) + group (id/name, or null/'ungrouped'). upsert also takes args.group (id or name; created when missing; null = Ungrouped) — omit it to keep the Flow's current folder. Flows in a system tab show under that system regardless of folder. " +
@@ -120,7 +121,7 @@ export const compactToolList: Tool[] = [
   ),
   tool(
     "stagehand_forms",
-    "Forms intake. action: upsert|delete|post_panel|export|import.",
+    "Forms intake (native data collection). action: upsert|delete|post_panel|export|import. Prefer a form or Claims enter_claim over storing answers in Flow Store.",
     { ...guild, ...actor, action: { type: "string" }, ...argsObj },
     ["action"]
   ),
@@ -138,7 +139,7 @@ export const compactToolList: Tool[] = [
   ),
   tool(
     "stagehand_claims",
-    "Claims engine. action: list|lookup|muse|assign|upsert|release|purge|post|pool_settings. Inspect pools before inventing parallel state.",
+    "Claims engine — persistent structured records. action: list|lookup|muse|assign|upsert|release|purge|post|pool_settings. Inspect pools and extend fieldSchema before inventing parallel Flow Store state. MCP writes pass muse_id once resolved; never ask players for UUIDs. Prefer bulk upsert for backfill.",
     { ...guild, ...actor, action: { type: "string" }, pool: { type: "string" }, ...argsObj },
     ["action"]
   ),
@@ -178,7 +179,7 @@ export const compactToolList: Tool[] = [
   ),
   tool(
     "stagehand_trackers",
-    "Trackers engine. action: list|upsert|delete|settings|meters|meter_upsert|meter_subjects|meter_subject_get|meter_subject_upsert. Live bot APIs; may be guild-gated. " +
+    "Trackers engine — enrollment and numerical state. action: list|upsert|delete|settings|meters|meter_upsert|meter_subjects|meter_subject_get|meter_subject_upsert. Live bot APIs; may be guild-gated. Prefer this over Flow Store flags or extra claims for meters. Living cards: meter_subject_upsert publish_card refreshes the same Discord message. " +
       "meter_subjects (meter_id; optional q = name filter, sort = name|updated|<field>, order = asc|desc, limit <= 500, offset) lists every muse on a meter in one call with muse_id, display_name, values and living-card message ids. Use it instead of looping meter_subject_get — e.g. to find a player's muses on a meter, intersect with their MultiMuse muse ids. " +
       "meter_subject_get (meter_id, muse_id) reads one muse's meter values, change history and living-card message ids. " +
       "meter_subject_upsert (meter_id, muse_id; optional label, values = set exact numbers, adjust = deltas, publish_card, pin, thread_id) adds a muse at the meter's field defaults, changes values, and with publish_card/pin posts or refreshes that muse's living card — the same Discord message each time (it lives in the muse's linked thread unless thread_id is given; pin implies publish_card and needs Manage Messages). Always pass muse_id, never a display name. " +
@@ -242,7 +243,7 @@ export const compactToolList: Tool[] = [
   ),
   tool(
     "stagehand_live",
-    "Live bot previews. action: calendar|reputation.",
+    "Live bot previews and native reads. action: calendar|reputation. Use these endpoints instead of a read-only Flow. Reputation is character activity and profile relationships.",
     { ...guild, action: { type: "string" } },
     ["action"],
     true
@@ -279,7 +280,7 @@ export const compactToolList: Tool[] = [
   ),
   tool(
     "stagehand_discord",
-    "Discord guild ops for StageHand setup. op: capabilities|get_channel|create_category|edit_category|delete_category|create_text_channel|create_forum_channel|create_voice_channel|edit_channel|delete_channel|set_channel_permissions|remove_channel_permissions|list_roles|create_role|edit_role|delete_role|assign_role|remove_role|get_forum_channels|create_forum_post|get_forum_post|list_forum_threads|reply_to_forum|update_forum_post|delete_forum_post|get_forum_tags|set_forum_tags|send|read_messages|edit_message|delete_message|add_reaction|add_multiple_reactions|remove_reaction|get_reaction_users|pin_message|unpin_message|list_pinned_messages|list_members|get_member|create_webhook|edit_webhook|delete_webhook|send_webhook_message. Put ids and bodies in args. Check capabilities before mutations.",
+    "Discord guild ops for StageHand setup. op: capabilities|get_channel|create_category|edit_category|delete_category|create_text_channel|create_forum_channel|create_voice_channel|edit_channel|delete_channel|set_channel_permissions|remove_channel_permissions|list_roles|create_role|edit_role|delete_role|assign_role|remove_role|get_forum_channels|create_forum_post|get_forum_post|list_forum_threads|reply_to_forum|update_forum_post|delete_forum_post|get_forum_tags|set_forum_tags|send|read_messages|edit_message|delete_message|add_reaction|add_multiple_reactions|remove_reaction|get_reaction_users|pin_message|unpin_message|list_pinned_messages|list_members|get_member|create_webhook|edit_webhook|delete_webhook|send_webhook_message. Put ids and bodies in args. Check capabilities before mutations. Do not use edit_message or a new post to simulate a stateful engine card — refresh via the engine or Flow message_edit on the bound card. A Discord message is not proof an engine write succeeded.",
     { ...guild, ...actor, op: { type: "string" }, ...argsObj },
     ["op"]
   ),

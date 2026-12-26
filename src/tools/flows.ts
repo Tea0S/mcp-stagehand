@@ -15,6 +15,7 @@ import {
   summarizeGroups,
 } from "./flowGroups.js";
 import { catalogByKind } from "./nodeCatalog.js";
+import { NATIVE_ENGINE_FLOW_TIPS } from "../nativeEngines.js";
 import { errText, okJson, type ToolResult } from "./types.js";
 
 type FlowNode = {
@@ -359,8 +360,9 @@ const CatalogSchema = z.object({
 });
 
 const CATALOG_TIPS = [
+  ...NATIVE_ENGINE_FLOW_TIPS,
   "Resolve lore panels/carousels by display name from stagehand_get_surface → config.loreCarousels (panels[].name / carousels[].ephemeral_title or pages[0].header). Store panel_key / carousel_key as the row _key or carousel_id — never ask users for panel ids.",
-  "custom_slash_command: put Discord options in config.slash_options. A user option becomes the trigger member ({user}); the staff who ran the command is {invoker}. Choice/string options become {option_name}.",
+  "custom_slash_command: put Discord options in config.slash_options. A user option becomes the trigger member ({user}); the staff who ran the command is {invoker}. Choice/string options become {option_name}. A muse option is a native picker (value = muse_id) and sets {selected_muse_key}/{muse_id}.",
   "lore_panel_post / lore_carousel_post: keep track_post true so buttons survive bot restarts. Blank channel_id = event thread/channel.",
   "Branching on slash choices: value_equals with left like {house} and right the choice value; fan out then merge to shared actions.",
   "Condition type is member_has_role (not has_role).",

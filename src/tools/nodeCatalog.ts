@@ -49,6 +49,31 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
   },
   {
     kind: "event",
+    type: "claim_changed",
+    summary:
+      "A claim was assigned, edited, or released (Flow, dashboard, or API). Use to coordinate other engines — do not rebuild the claim in Flow Store.",
+    config_hints: { pool: "optional filter" },
+  },
+  {
+    kind: "event",
+    type: "tracker_fired",
+    summary:
+      "A Trackers schedule posted (optional meter_tick). Coordinate follow-up here; meter values stay on the Tracker.",
+    config_hints: { tracker_id: "optional", meter_id: "optional" },
+  },
+  {
+    kind: "event",
+    type: "api_call",
+    summary:
+      "Authorized HTTP starts this Flow. Use only when a write must coordinate engines. Prefer native read/write endpoints for records. HTTP success is not the engine operation succeeding. muse_id sets the selected muse; owner is the trigger unless user_id is sent.",
+    config_hints: {
+      inputs: "[{name, required?, default?}]",
+      outputs: "optional variable names to return",
+      requires_muse: "optional — reject calls without muse_id",
+    },
+  },
+  {
+    kind: "event",
     type: "form_submission_approved",
     summary: "Staff accepted a form submission",
     config_hints: { workflow_id: "optional form filter" },
@@ -247,8 +272,8 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
     summary: "Add buttons or a menu to a card StageHand already posted, leaving what it shows as is. Sets {message_state}",
     config_hints: { message_id: "required: id or message link", card: "required; needs at least one entry with a flow_id" },
   },
-  { kind: "action", type: "store_get", summary: "Load a saved value", config_hints: { key: "required", store_as: "optional Variable name" } },
-  { kind: "action", type: "store_set", summary: "Save a value", config_hints: { key: "required", value: "required" } },
+  { kind: "action", type: "store_get", summary: "Load a Flow Store value (orchestration only — not character records, enrollment, or ownership)", config_hints: { key: "required", store_as: "optional Variable name" } },
+  { kind: "action", type: "store_set", summary: "Save a Flow Store value (orchestration only). Put persistent character/world state on Claims or Trackers.", config_hints: { key: "required", value: "required" } },
   { kind: "action", type: "store_delete", summary: "Remove a saved value; sets {store_state}", config_hints: { key: "required" } },
   {
     kind: "action",
@@ -373,12 +398,18 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
   {
     kind: "action",
     type: "thread_muse_pick",
-    summary: "Pick muses that posted in this thread → {selected_muses}",
+    summary:
+      "Native picker for muses that posted in this thread. Sets {selected_muses}, {selected_muse_key}, {muse_id}, {selected_muse_owners}. Do not parse the thread title or ask for a muse UUID.",
   },
   {
     kind: "action",
     type: "server_muse_pick",
-    summary: "Pick public server muses → {selected_muses}",
+    summary:
+      "Native picker for public server muses. Sets {selected_muses}, {selected_muse_key}, {muse_id}, {selected_muse_owners}. Identity is the muse key, not the display name. trigger_muses_only limits to the clicker's muses; owner comes from MultiMuse, not from {user} as a substitute.",
+    config_hints: {
+      tag_filter: "optional MultiMuse muse tags",
+      trigger_muses_only: "true = only the triggering member's muses",
+    },
   },
   {
     kind: "action",
@@ -465,7 +496,31 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
   {
     kind: "action",
     type: "lookup_claim",
-    summary: "Lookup claim in a pool by muse, value, or claim_id (sets claim_id/value/label and {field_<key>})",
+    summary:
+      "Lookup claim in a pool by muse, value, or claim_id (sets claim_id/value/label and {field_<key>}). Prefer muse_id / {selected_muse_key}; name lookup is fallback only.",
+  },
+  {
+    kind: "action",
+    type: "tracker_lookup",
+    summary:
+      "Read one muse's Trackers meter into {meter_<field>}. {meter_found} is enrollment. Subject is the muse key, never a display name.",
+    config_hints: {
+      meter_id: "required",
+      subject: "muse key / {selected_muse_key}",
+      store_prefix: "optional, default meter_",
+    },
+  },
+  {
+    kind: "action",
+    type: "tracker_adjust",
+    summary:
+      "Change a Trackers meter for one muse and optionally refresh that muse's living card in place. Do not store meter values in Flow Store.",
+    config_hints: {
+      meter_id: "required",
+      subject: "muse key / {selected_muse_key}",
+      thread_card: "optional true: living line as a card",
+      only_subject: "optional new | existing",
+    },
   },
   {
     kind: "action",

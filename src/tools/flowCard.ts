@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NATIVE_ENGINE_CARD_TIPS } from "../nativeEngines.js";
 import { errText, okJson, type ToolResult } from "./types.js";
 
 /**
@@ -380,6 +381,7 @@ export const FLOW_CARD_STARTERS = {
 } as const;
 
 const TIPS = [
+  ...NATIVE_ENGINE_CARD_TIPS,
   "Actions: give a buttons / menu / select entry a flow_id whose Flow starts with card_action. To change the card, end that Flow with message_edit, message_id {card_message_id}, and the full card again (including its actions).",
   "card_attach adds actions to a card already posted without touching what it shows — use it to bring older cards up to date.",
   "Put the card on a channel_message or forum_thread_create node as config.card. Keep config.content as the short text fallback — the bot builds one automatically when it is blank.",

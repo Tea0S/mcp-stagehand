@@ -5,7 +5,7 @@ Let Codex, ChatGPT, Claude, and Cursor configure **StageHand** via MCP — index
 **Players:** [Connect the MCP](https://stagehand.quest/docs/stagehand/mcp) · [What it can do](https://stagehand.quest/docs/stagehand/mcp-capabilities) · [SETUP.md](SETUP.md)  
 **Staff (VPS):** [SERVER.md](SERVER.md) · **Staff (npm):** [PUBLISH.md](PUBLISH.md)
 
-Version **1.3** covers the full dual-auth StageHand setup surface (not Discord moderation). Agents should call `stagehand_setup_requirements` and ask for missing images/ids.
+Version **1.3** covers the full dual-auth StageHand setup surface (not Discord moderation). Agents should call `stagehand_catalog` first, map the request onto native engines (Claims, Trackers, Dice, Forms, Reputation, Calendar, Recaps), reuse existing config, and use Flows only to coordinate those engines. Ask for missing images/ids; never ask players for muse UUIDs.
 
 ## Quick start (hosted — no Node)
 

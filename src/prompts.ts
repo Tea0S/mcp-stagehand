@@ -1,4 +1,5 @@
 import type { Prompt } from "@modelcontextprotocol/sdk/types.js";
+import { NATIVE_ENGINE_PROMPT_LINES } from "./nativeEngines.js";
 
 const guildArg = {
   name: "guild_id",
@@ -15,6 +16,7 @@ function setupPreamble(guild: string, feature: string): string[] {
     `- Call stagehand_catalog with feature="${feature === "Flow Builder" ? "flows" : feature.replace(/ /g, "_").toLowerCase()}" when unsure what to gather.`,
     `- Tools are multiplexed (stagehand_flows, stagehand_claims, stagehand_discord, …). Pass action/op plus args.`,
     `- Think StageHand 2.0 engines (Flows, Claims, Trackers, Calendar, Panels, Indexes) glued by Flows. Read the surface and reuse existing config before creating near-duplicates.`,
+    ...NATIVE_ENGINE_PROMPT_LINES,
     `- Resolve the server with stagehand_list_guilds when the user gives a display name — do not ask for a guild snowflake first.`,
     `- Call stagehand_list_channels (and stagehand_list_emojis if needed) — never invent snowflakes.`,
     `- If images/art are needed and the user did not attach files, ASK for image_path or base64 before stagehand_upload_asset.`,
@@ -182,15 +184,16 @@ export function renderPrompt(
     const text = [
       ...setupPreamble(guild, "Flow Builder"),
       `Goal: ${goal}`,
-      `1. stagehand_setup_requirements feature=flows (or stagehand_capability_catalog feature=flows).`,
-      `2. stagehand_flow_node_catalog (live StageHand types); stagehand_flows_list. Compose with engines already on this guild (claims, trackers, calendar, panels, dice presets) instead of inventing parallel config.`,
-      `3. Resolve channel/role ids via stagehand_list_channels / stagehand_list_roles.`,
-      `4. If posting a lore panel/carousel: stagehand_get_surface → match config.loreCarousels by display name → use _key/carousel_id in lore_panel_post / lore_carousel_post (track_post true).`,
-      `5. If slash command with user/house (or similar): custom_slash_command.slash_options; branch with value_equals on {option_name}; user option = trigger member, {invoker} = staff.`,
-      `6. If the flow uses claim nodes (assign/enter/release/lookup/generate/post_claim_list): configure pool with stagehand_claims_pool_settings first (defaults = one claim per muse, unique values; set claimsPerSubject=multiple for multi-claim).`,
-      `7. If the Flow posts a styled message (status card, level-up, result board): stagehand_flows action=card for blocks + starters, put it on channel_message / forum_thread_create config.card, and check it with args.card. Read meter values first with tracker_lookup ({meter_<field>}). Owner-editable cards: menu items with flow_id → Flows that start with card_action and end in message_edit on {card_message_id}.`,
-      `8. stagehand_flow_upsert with valid node types only (member_has_role, not has_role). Fix any card warnings it returns.`,
-      `9. Confirm with stagehand_flow_get.`,
+      `1. Map the goal onto native engines first (Claims, Trackers, Dice, Forms, Reputation, Calendar, Recaps, cards). Build a Flow only when those engines must be coordinated, or when Discord needs a player-facing trigger.`,
+      `2. stagehand_setup_requirements feature=flows (or stagehand_capability_catalog feature=flows).`,
+      `3. stagehand_flow_node_catalog (live StageHand types); stagehand_flows_list. Read existing claims, trackers, calendar, panels, and dice presets. Reuse them; do not invent parallel Flow Store records.`,
+      `4. Resolve channel/role ids via stagehand_list_channels / stagehand_list_roles. Resolve muses with native pickers or slash option type muse — never ask players for a muse UUID.`,
+      `5. If posting a lore panel/carousel: stagehand_get_surface → match config.loreCarousels by display name → use _key/carousel_id in lore_panel_post / lore_carousel_post (track_post true).`,
+      `6. If slash command with user/house (or similar): custom_slash_command.slash_options; branch with value_equals on {option_name}; user option = trigger member, {invoker} = staff. A muse option sets {selected_muse_key}/{muse_id}; the muse owner is not the triggering user unless they are the same person.`,
+      `7. If the flow uses claim nodes (assign/enter/release/lookup/generate/post_claim_list): configure pool with stagehand_claims_pool_settings first (defaults = one claim per muse, unique values; set claimsPerSubject=multiple for multi-claim). Extend the pool field schema instead of storing extra facts in Flow Store.`,
+      `8. If the Flow posts a styled message (status card, level-up, result board): stagehand_flows action=card for blocks + starters, put it on channel_message / forum_thread_create config.card, and check it with args.card. Read meter values first with tracker_lookup ({meter_<field>}). Owner-editable cards: menu items with flow_id → Flows that start with card_action and end in message_edit on {card_message_id}. Create once; refresh in place.`,
+      `9. stagehand_flow_upsert with valid node types only (member_has_role, not has_role). Fix any card warnings it returns.`,
+      `10. Confirm with stagehand_flow_get, then verify persisted engine state and Discord output — not only that the Flow saved.`,
     ].join("\n");
     return { description: desc, messages: [{ role: "user", content: { type: "text", text } }] };
   }
@@ -219,8 +222,9 @@ export function renderPrompt(
       `2. Ask for questions/fields and button_channel_id if missing` +
         (args.button_channel_id ? ` (hint: ${args.button_channel_id})` : "") +
         `.`,
-      `3. stagehand_form_upsert for "${formName}" with buttons + button_channel_id.`,
-      `4. stagehand_forms_post_panel.`,
+      `3. Prefer a native form (or Claims enter_claim) over a Flow that stores answers in Flow Store.`,
+      `4. stagehand_form_upsert for "${formName}" with buttons + button_channel_id.`,
+      `5. stagehand_forms_post_panel.`,
     ].join("\n");
     return { description: desc, messages: [{ role: "user", content: { type: "text", text } }] };
   }
@@ -289,14 +293,14 @@ export function renderPrompt(
     const text = [
       ...setupPreamble(guild, "multi-feature setup"),
       `Requested features: ${goals.join(", ")}`,
-      `Plan as StageHand 2.0: map goals onto engines (Flows glue; Claims / Trackers / Calendar / Panels / Indexes world; Scenes / Dice / Reputation play). Reuse existing surface config.`,
-      `1. stagehand_capability_catalog — read the engines map, then per-feature checklists.`,
+      `Plan as StageHand 2.0: map goals onto native engines (Flows glue; Claims / Trackers / Calendar / Panels / Indexes world; Scenes / Dice / Reputation play). Reuse existing surface config. Do not invent a parallel Flow for work an engine already does.`,
+      `1. stagehand_capability_catalog — read the engines map and native_engines requirement map, then per-feature checklists.`,
       `2. stagehand_get_surface — reuse indexes, panels, flows, claim pools, trackers, dice presets.`,
       `For EACH feature:`,
       `3. stagehand_setup_requirements (or the matching catalog row).`,
-      `4. Ask the user for every missing id/asset from the checklist.`,
+      `4. Ask the user for every missing id/asset from the checklist. Never ask players for muse UUIDs.`,
       `5. Upload assets, then write with the dedicated tools or guild_update.`,
-      `6. Verify with stagehand_get_surface / auth_check.`,
+      `6. Verify persisted engine state and Discord output, not only that the write succeeded.`,
       `Stop and ask rather than guessing Discord ids or inventing image URLs.`,
     ].join("\n");
     return { description: desc, messages: [{ role: "user", content: { type: "text", text } }] };
