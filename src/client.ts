@@ -1,5 +1,6 @@
 import type { StagehandConfig } from "./config.js";
 import { parseJsonKeepSnowflakes } from "./json.js";
+import { noteUpstreamStatus, upstreamPauseRemainingMs } from "./rateLimit.js";
 import { redactSecrets } from "./security.js";
 
 export class StagehandApiError extends Error {
@@ -109,6 +110,20 @@ export class StagehandClient {
     };
   }
 
+  private async apiFetch(input: string | URL, init: RequestInit): Promise<Response> {
+    const paused = upstreamPauseRemainingMs();
+    if (paused > 0) {
+      throw new StagehandApiError(
+        `StageHand API 429: wait ${Math.ceil(paused / 1000)}s before the next call.`,
+        429,
+        ""
+      );
+    }
+    const res = await this.apiFetch(input, init);
+    noteUpstreamStatus(res.status, res.headers.get("retry-after"));
+    return res;
+  }
+
   private safeMessage(status: number, text: string): string {
     const redacted = redactSecrets(text.slice(0, 500), [this.config.bearerToken]);
     if (status === 401 || status === 403) {
@@ -128,7 +143,7 @@ export class StagehandClient {
         if (v !== undefined && v !== "") u.searchParams.set(k, v);
       }
     }
-    const res = await fetch(u, {
+    const res = await this.apiFetch(u, {
       method: "GET",
       headers: this.authHeaders({ Accept: "application/json" }),
     });
@@ -136,7 +151,7 @@ export class StagehandClient {
   }
 
   async postJson<T = unknown>(path: string, body: unknown): Promise<T> {
-    const res = await fetch(this.url(path), {
+    const res = await this.apiFetch(this.url(path), {
       method: "POST",
       headers: this.authHeaders({
         Accept: "application/json",
@@ -148,7 +163,7 @@ export class StagehandClient {
   }
 
   async patchJson<T = unknown>(path: string, body: unknown): Promise<T> {
-    const res = await fetch(this.url(path), {
+    const res = await this.apiFetch(this.url(path), {
       method: "PATCH",
       headers: this.authHeaders({
         Accept: "application/json",
@@ -160,7 +175,7 @@ export class StagehandClient {
   }
 
   async putJson<T = unknown>(path: string, body: unknown): Promise<T> {
-    const res = await fetch(this.url(path), {
+    const res = await this.apiFetch(this.url(path), {
       method: "PUT",
       headers: this.authHeaders({
         Accept: "application/json",
@@ -208,7 +223,7 @@ export class StagehandClient {
       headers["Content-Type"] = "application/json";
       payload = JSON.stringify(this.withActorBody(body));
     }
-    const res = await fetch(u, {
+    const res = await this.apiFetch(u, {
       method: "DELETE",
       headers,
       body: payload,
@@ -242,7 +257,7 @@ export class StagehandClient {
     });
     form.append(file.fieldName, blob, file.filename);
 
-    const res = await fetch(u, {
+    const res = await this.apiFetch(u, {
       method: "POST",
       headers: this.authHeaders({ Accept: "application/json" }),
       body: form,

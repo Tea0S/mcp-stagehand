@@ -6,6 +6,7 @@ import { configFromUserKey, type StagehandConfig } from "./config.js";
 import { StagehandClient } from "./client.js";
 import { StagehandMCPServer } from "./server.js";
 import { authCheckHandler } from "./tools/auth.js";
+import { MCP_HTTP_LIMIT, takeRateLimit } from "./rateLimit.js";
 
 const GUILD_HEADER = "x-stagehand-guild-id";
 
@@ -174,6 +175,15 @@ export async function startHttpTransport(
   app.all("/mcp", async (req: Request, res: Response) => {
     if (!checkOuterGate(req, gate, hosted)) {
       res.status(401).json({ error: "Unauthorized" });
+      return;
+    }
+
+    const bearer = parseBearer(req);
+    const limitKey = bearer ? `bearer:${bearer.slice(-16)}` : `ip:${req.ip || "unknown"}`;
+    const limited = takeRateLimit(limitKey, MCP_HTTP_LIMIT);
+    if (!limited.ok) {
+      res.setHeader("Retry-After", String(limited.retryAfterSec));
+      res.status(429).json({ error: "Too many requests. Wait a moment and try again." });
       return;
     }
 
