@@ -27,7 +27,7 @@ function copy(src: Record<string, unknown>, keys: string[]): Record<string, unkn
   return out;
 }
 
-/** ChatGPT truncates tool results around 60 KB; pretty-printed 40k pages landed on that cap and arrived blank. */
+/** Keep each collect page comfortably small for MCP hosts. */
 const COLLECT_PAGE_CHARS = 12000;
 const COLLECT_PAGE_CHARS_MAX = 16000;
 
@@ -37,8 +37,23 @@ function collectMaxChars(raw: unknown): number {
   return Math.max(8000, Math.min(COLLECT_PAGE_CHARS_MAX, Math.trunc(n)));
 }
 
-function okJsonCompact(data: unknown): ToolResult {
-  return { content: [{ type: "text", text: JSON.stringify(data) }] };
+/**
+ * ChatGPT shows a JSON tool result as `{}` when the payload has a top-level `content` key,
+ * so the collected page text is exposed to MCP callers as `material`.
+ */
+function withoutContentKey(data: Record<string, unknown>): Record<string, unknown> {
+  if (!("content" in data)) return data;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (key === "content") out.material = value;
+    else if (key === "content_chars") out.material_chars = value;
+    else out[key] = value;
+  }
+  return out;
+}
+
+function okJsonCompact(data: Record<string, unknown>): ToolResult {
+  return { content: [{ type: "text", text: JSON.stringify(withoutContentKey(data)) }] };
 }
 
 function collectLooksBlank(data: Record<string, unknown>): boolean {
@@ -109,7 +124,7 @@ export async function recapsHandler(args: unknown, client: StagehandClient): Pro
         ...okJsonCompact({
           ...data,
           error: "blank_page",
-          detail: "Collect returned a page with no content. Call collect again for the same page; do not treat this as the end of the material.",
+          detail: "Collect returned a page with no material. Call collect again for the same page; do not treat this as the end of the material.",
         }),
         isError: true,
       };
