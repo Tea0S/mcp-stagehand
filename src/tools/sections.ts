@@ -386,6 +386,7 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
       "Claim fields live on the pool: stagehand_claims_pool_settings settings.fieldSchema [{key, label, type: text|radio_group|select|file, required, internal?}]. internal fields can be written by Flows and the API but stay off player claim forms. It replaces the whole list, so read it first and send every field back.",
       "Claim cards: stagehand_claims action=card with pool + claim_id. Post creates or edits the bound message; restore only recreates a missing card; delete removes it. Prefer this over storing message URLs in Flow Store.",
       "Legacy backfill: stagehand_claims action=migrate with a spec (pool, fields from store keys, optional card store keys and cooldown key moves). Preview first; apply=true writes. A saved 0 is kept, and retries skip already-done rows.",
+      "Adopt existing cards: stagehand_claims action=migrate with spec.bindings [{claim_id, channel_id, message_id}]. Preview first. This only remembers the message on that claim; it does not post or edit Discord. One message can belong to only one claim.",
       "Upload fields (type file) take accept [image|video|audio|pdf|text], max_files 1-10, max_mb, allow_remove. StageHand keeps its own copy; use {field_<key>} in card pictures.",
       "Text fields with multiline: true ask in a several-line box and keep up to 1000 characters with line breaks (descriptions, notes). Other text fields are one line, up to 200.",
       "post_claim_list field_filters e.g. Visibility=Public for directories.",
