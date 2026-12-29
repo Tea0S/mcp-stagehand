@@ -19,6 +19,7 @@ import {
   tickerPreviewHandler,
   tickerStatusHandler,
 } from "./tools/tickerApi.js";
+import { claimsCardHandler, claimsMigrateHandler } from "./tools/claimLive.js";
 import {
   birthdayCreateHandler,
   birthdayDeleteHandler,
@@ -253,6 +254,8 @@ export const toolHandlers: Record<string, Handler> = {
   stagehand_claims_purge: claimsPurgeHandler,
   stagehand_claims_post: claimsPostHandler,
   stagehand_claims_pool_settings: claimsPoolSettingsHandler,
+  stagehand_claims_card: claimsCardHandler,
+  stagehand_claims_migrate: claimsMigrateHandler,
 
   stagehand_birthdays_list: birthdaysListHandler,
   stagehand_birthday_create: birthdayCreateHandler,

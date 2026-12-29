@@ -4,6 +4,7 @@ import { diceResultEmbedHelpHandler } from "./tools/diceResultEmbed.js";
 import { flowCardHelpHandler } from "./tools/flowCard.js";
 import { FLOW_GROUP_ACTIONS } from "./tools/flowGroups.js";
 import { FLOW_RUN_ACTIONS, flowRunHandler } from "./tools/flowRun.js";
+import { flowStateHandler } from "./tools/flowState.js";
 import { flowGroupsHandler } from "./tools/flows.js";
 import { packSystemsHandler } from "./tools/packSystems.js";
 import { recapsHandler } from "./tools/recaps.js";
@@ -107,6 +108,8 @@ const CLAIM_ACTIONS: Record<string, string> = {
   purge: "stagehand_claims_purge",
   post: "stagehand_claims_post",
   pool_settings: "stagehand_claims_pool_settings",
+  card: "stagehand_claims_card",
+  migrate: "stagehand_claims_migrate",
 };
 
 const DICE_ACTIONS: Record<string, string> = {
@@ -443,6 +446,7 @@ export async function flowsHandler(args: unknown, client: StagehandClient): Prom
   if (FLOW_LOCAL_ACTIONS.has(action)) return flowCardHelpHandler(mergeArgs(args));
   if ((FLOW_GROUP_ACTIONS as readonly string[]).includes(action)) return flowGroupsHandler(mergeArgs(args), client);
   if ((FLOW_RUN_ACTIONS as readonly string[]).includes(action)) return flowRunHandler(mergeArgs(args), client);
+  if (action === "flow_state") return flowStateHandler(mergeArgs(args), client);
   return dispatch(FLOW_ACTIONS, "action", args, client);
 }
 

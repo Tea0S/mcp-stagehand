@@ -105,18 +105,21 @@ export function memberFlows(surfaces: SurfaceRow[], surface: SurfaceRow, flows: 
   return flows.filter((f) => owningSurface(surfaces, f)?.id === surface.id);
 }
 
-export function surfaceRecordRefs(surface: SurfaceRow): { meterIds: string[]; trackerNames: string[] } {
+export function surfaceRecordRefs(surface: SurfaceRow): { meterIds: string[]; trackerNames: string[]; poolIds: string[] } {
   const meters = new Set<string>();
   const trackers = new Set<string>();
+  const pools = new Set<string>();
   for (const w of surface.widgets || []) {
     if (typeof w.meterId === "string" && w.meterId.trim()) meters.add(w.meterId.trim());
     if (typeof w.trackerName === "string" && w.trackerName.trim()) trackers.add(w.trackerName.trim());
+    if (typeof w.poolId === "string" && w.poolId.trim()) pools.add(w.poolId.trim());
     if (w.type === "systemRecords") {
       for (const m of (w.meterIds as unknown[]) || []) if (String(m ?? "").trim()) meters.add(String(m).trim());
       for (const t of (w.trackerNames as unknown[]) || []) if (String(t ?? "").trim()) trackers.add(String(t).trim());
+      for (const p of (w.poolIds as unknown[]) || []) if (String(p ?? "").trim()) pools.add(String(p).trim());
     }
   }
-  return { meterIds: [...meters], trackerNames: [...trackers] };
+  return { meterIds: [...meters], trackerNames: [...trackers], poolIds: [...pools] };
 }
 
 // ---------------------------------------------------------------------------
@@ -386,10 +389,13 @@ export function bindToSurface(
 const SNOWFLAKE_VALUE = /^\d{17,20}$/;
 const SNOWFLAKE_MENTION = /<(?:@[!&]?|#)\d{17,20}>/g;
 
+const DISCORD_CHANNEL_URL = /(https?:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/channels\/)\d{17,20}(\/)/gi;
+
 /** Same as the dashboard's stripPackSnowflakes: a pack leaving a server arrives unbound. */
 export function stripPackSnowflakes<T>(value: T): T {
   if (typeof value === "string") {
-    return (SNOWFLAKE_VALUE.test(value.trim()) ? "" : value.replace(SNOWFLAKE_MENTION, "")) as T;
+    const unbound = value.replace(DISCORD_CHANNEL_URL, "$1{guild_id}$2");
+    return (SNOWFLAKE_VALUE.test(unbound.trim()) ? "" : unbound.replace(SNOWFLAKE_MENTION, "")) as T;
   }
   if (typeof value === "number") {
     return (Number.isInteger(value) && String(value).length >= 17 ? "" : value) as T;
@@ -427,12 +433,47 @@ export function flowSeed(flow: FlowRow): Obj {
   return out;
 }
 
+/** Pool settings only — never live player claims. */
+export function poolSeed(pool: Obj): Obj {
+  const name = String(pool.name || pool.pool || "").trim();
+  const settings = pool.settings && typeof pool.settings === "object" ? { ...(pool.settings as Obj) } : {};
+  return { pool: name, settings };
+}
+
+const SNOWFLAKE_IN_TEXT = /(?<![\d.])\d{17,20}(?![\d.])/g;
+
+/** Guild-specific Discord ids still left after stripping dedicated id fields. */
+export function scanPackGuildRefs(value: unknown, path = "pack"): { path: string; value: string }[] {
+  const hits: { path: string; value: string }[] = [];
+  const walk = (node: unknown, at: string) => {
+    if (typeof node === "string") {
+      const found = node.match(SNOWFLAKE_IN_TEXT);
+      if (found) hits.push({ path: at, value: found[0] });
+      return;
+    }
+    if (typeof node === "number" && Number.isInteger(node) && String(node).length >= 17) {
+      hits.push({ path: at, value: String(node) });
+      return;
+    }
+    if (Array.isArray(node)) {
+      node.forEach((item, i) => walk(item, `${at}[${i}]`));
+      return;
+    }
+    if (node && typeof node === "object") {
+      for (const [k, v] of Object.entries(node as Obj)) walk(v, `${at}.${k}`);
+    }
+  };
+  walk(value, path);
+  return hits;
+}
+
 export function buildPackFromSystem(input: {
   surface: SurfaceRow;
   defs: SettingDef[];
   flows: FlowRow[];
   meters: Obj[];
   trackers: Obj[];
+  claimsPools?: Obj[];
   packId: string;
   name?: string;
   version: string;
@@ -441,8 +482,10 @@ export function buildPackFromSystem(input: {
   const s = input.surface;
   const current = effectiveSettings(input.defs, s.settings);
   const defs = input.defs.map((d) => ({ ...d, default: current[d.key] ?? d.default ?? "" }));
+  const claimsPools = (input.claimsPools || []).map(poolSeed).filter((p) => p.pool);
   const engines = [
     input.meters.length || input.trackers.length ? "Trackers" : "",
+    claimsPools.length ? "Claims" : "",
     input.flows.length ? "Flows" : "",
   ].filter(Boolean);
   return {
@@ -456,6 +499,7 @@ export function buildPackFromSystem(input: {
     flows: input.flows.map(flowSeed),
     meters: input.meters.map((m) => repointTableRefs(meterSeed(m), s, input.packId)),
     trackers: input.trackers.map(trackerSeed),
+    ...(claimsPools.length ? { claimsPools } : {}),
     surface: {
       id: String(s.id).replace(/^pack:[^:]+:/, "").replace(/^custom:/, "custom-") || "surface",
       label: s.label || input.packId,
@@ -540,6 +584,7 @@ export type PreviewInput = {
     commandRoot?: string | null;
     recipes?: string[];
     settings?: SettingDef[];
+    claimsPools?: { pool?: string }[];
     retires?: { flows?: string[]; trackers?: string[] };
     rescales?: { meterId: string; field: string; fromMax: number; toMax: number }[];
   };
@@ -548,6 +593,7 @@ export type PreviewInput = {
   flows: FlowRow[];
   meters: Obj[] | null;
   trackers: Obj[] | null;
+  pools?: Obj[] | null;
 };
 
 export function previewPackPlan(input: PreviewInput): Obj {
@@ -601,6 +647,24 @@ export function previewPackPlan(input: PreviewInput): Obj {
         ? { name, status: "present", action: "keep_or_replace" }
         : { name, status: "missing", action: "add" }
   );
+
+  const poolNames = [
+    ...(pack.claimsPools || []).map((p) => String(p.pool || "").trim()),
+    ...(pack.recipes || []).filter((r) => r.endsWith(".pool")).map((r) => r.slice(0, -5)),
+  ].filter((name, i, all) => name && all.findIndex((x) => x.toLowerCase() === name.toLowerCase()) === i);
+  const poolByName = new Map((input.pools || []).map((p) => [clean(p.name || p.pool), p]));
+  const poolsOut = poolNames.map((name) => {
+    if (input.pools === null) return { name, status: "unavailable" };
+    const live = poolByName.get(clean(name));
+    if (!live) return { name, status: "missing", action: "add", note: "Settings and field schema only. Player claims are never copied." };
+    return {
+      name,
+      status: "present",
+      claimCount: live.claimCount ?? null,
+      action: mode === "upgrade" ? "update_settings_keep_claims" : "keep",
+      note: "Existing player claims and their ids stay. An upgrade may refresh the pool settings and field schema.",
+    };
+  });
 
   const retired: Obj[] = [];
   if (mode === "upgrade") {
@@ -658,6 +722,7 @@ export function previewPackPlan(input: PreviewInput): Obj {
     flows: flowsOut,
     meters: metersOut,
     trackers: trackersOut,
+    claimsPools: poolsOut,
     retired,
     rescales,
     settings: settingsOut,
@@ -713,6 +778,15 @@ async function readTrackers(client: StagehandClient, guildId: string): Promise<O
   try {
     const data = await client.getJson<Obj>(`/v1/stagehand/live/guilds/${guildId}/trackers`);
     return Array.isArray(data.trackers) ? (data.trackers as Obj[]) : [];
+  } catch {
+    return null;
+  }
+}
+
+async function readClaimPools(client: StagehandClient, guildId: string): Promise<Obj[] | null> {
+  try {
+    const data = await client.getJson<Obj>(`/v1/stagehand/live/guilds/${guildId}/claims`, { include_claims: "false" });
+    return Array.isArray(data.pools) ? (data.pools as Obj[]) : [];
   } catch {
     return null;
   }
@@ -788,6 +862,7 @@ function compactSurface(s: SurfaceRow, flows: FlowRow[], all: SurfaceRow[]): Obj
     flows: memberFlows(all, s, flows).map((f) => ({ id: f.id, name: f.name || f.id, enabled: f.enabled !== false })),
     meterIds: refs.meterIds,
     trackerNames: refs.trackerNames,
+    poolIds: refs.poolIds,
   };
 }
 
@@ -831,13 +906,18 @@ export async function packSystemsHandler(a: Obj, client: StagehandClient): Promi
           ...((v.flows as Obj[]) || []).map((f) => String(f.id)),
         ],
         settings: (obj(v.surface).settings as SettingDef[]) || [],
+        claimsPools: (v.claimsPools as { pool?: string }[]) || [],
       };
     } else {
       const row = await officialPack(client, packId);
       if (row) pack = row as unknown as PreviewInput["pack"];
     }
     if (!pack) return errText(`Unknown pack "${packId}".`);
-    const [meters, trackers] = await Promise.all([readMeters(client, guildId), readTrackers(client, guildId)]);
+    const [meters, trackers, pools] = await Promise.all([
+      readMeters(client, guildId),
+      readTrackers(client, guildId),
+      readClaimPools(client, guildId),
+    ]);
     return okJson(
       previewPackPlan({
         pack,
@@ -846,6 +926,7 @@ export async function packSystemsHandler(a: Obj, client: StagehandClient): Promi
         flows: state.flows,
         meters,
         trackers,
+        pools,
       })
     );
   }
@@ -915,7 +996,11 @@ export async function packSystemsHandler(a: Obj, client: StagehandClient): Promi
 
   if (action === "system_get") {
     const defs = await settingDefsFor(client, state, surface);
-    const [meters, trackers] = await Promise.all([readMeters(client, guildId), readTrackers(client, guildId)]);
+    const [meters, trackers, pools] = await Promise.all([
+      readMeters(client, guildId),
+      readTrackers(client, guildId),
+      readClaimPools(client, guildId),
+    ]);
     const refs = surfaceRecordRefs(surface);
     return okJson({
       system: surface,
@@ -938,6 +1023,12 @@ export async function packSystemsHandler(a: Obj, client: StagehandClient): Promi
           : trackers
               .filter((t) => refs.trackerNames.includes(String(t.name)))
               .map((t) => ({ id: t.id, name: t.name, enabled: t.enabled !== false })),
+      claimsPools:
+        pools === null
+          ? "unavailable"
+          : pools
+              .filter((p) => refs.poolIds.some((id) => id.toLowerCase() === String(p.name || "").toLowerCase()))
+              .map((p) => ({ name: p.name, claimCount: p.claimCount ?? null, settings: p.settings || {} })),
     });
   }
 
@@ -1001,7 +1092,11 @@ export async function packSystemsHandler(a: Obj, client: StagehandClient): Promi
 
   if (action === "export" || action === "library_save") {
     const defs = await settingDefsFor(client, state, surface);
-    const [meters, trackers] = await Promise.all([readMeters(client, guildId), readTrackers(client, guildId)]);
+    const [meters, trackers, pools] = await Promise.all([
+      readMeters(client, guildId),
+      readTrackers(client, guildId),
+      readClaimPools(client, guildId),
+    ]);
     const refs = surfaceRecordRefs(surface);
     const packMeterIds = (await officialPack(client, String(surface.packId || "")))?.recipes;
     const meterIds = new Set([
@@ -1009,6 +1104,14 @@ export async function packSystemsHandler(a: Obj, client: StagehandClient): Promi
       ...(Array.isArray(packMeterIds) ? (packMeterIds as string[]).filter((r) => r.endsWith(".meter")).map((r) => r.slice(0, -6)) : []),
     ]);
     const flows = memberFlows(state.surfaces, surface, state.flows);
+    const poolIds = new Set(refs.poolIds.map((id) => id.toLowerCase()));
+    for (const flow of flows) {
+      for (const node of flow.nodes || []) {
+        const cfg = node && typeof node === "object" ? (node as Obj).config : null;
+        const pool = cfg && typeof cfg === "object" ? String((cfg as Obj).pool || "").trim() : "";
+        if (pool) poolIds.add(pool.toLowerCase());
+      }
+    }
     const lib = state.library;
     const defaultId = surface.packId && !String(surface.packId).startsWith("guild-") ? `guild-${surface.packId}` : String(surface.packId || `guild-${slugify(String(surface.label || "system"))}`);
     const packId = String(a.pack_id || defaultId).trim();
@@ -1020,6 +1123,7 @@ export async function packSystemsHandler(a: Obj, client: StagehandClient): Promi
       flows,
       meters: (meters || []).filter((m) => meterIds.has(String(m.id))),
       trackers: (trackers || []).filter((t) => refs.trackerNames.includes(String(t.name))),
+      claimsPools: (pools || []).filter((p) => poolIds.has(String(p.name || "").toLowerCase())),
       packId,
       name: typeof a.name === "string" ? a.name : undefined,
       version,
@@ -1028,20 +1132,29 @@ export async function packSystemsHandler(a: Obj, client: StagehandClient): Promi
     const warnings = [
       ...(meters === null ? ["Meters couldn't be read (Trackers off or bot offline) — the pack has no meters."] : []),
       ...(trackers === null ? ["Trackers couldn't be read — the pack has no trackers."] : []),
+      ...(pools === null ? ["Claims pools couldn't be read — the pack has no Claims lists."] : []),
     ];
+    const exported = stripPackSnowflakes(pack);
+    const unresolved = scanPackGuildRefs(exported);
+    if (unresolved.length) {
+      warnings.push(
+        `Unresolved guild-specific Discord ids remain in ${unresolved.length} place${unresolved.length === 1 ? "" : "s"} (URLs, regex, or templates). Replace them with settings or {guild_id}/{channel_id} before publishing.`
+      );
+    }
     if (action === "export") {
       return okJson({
         schema: "stagehand_engines_pack_v1",
         exportedAt: new Date().toISOString(),
-        pack: stripPackSnowflakes(pack),
+        pack: exported,
         ...(warnings.length ? { warnings } : {}),
-        note: "Channels, roles and other Discord ids are stripped; staff rebind them after applying on another server.",
+        ...(unresolved.length ? { unresolvedGuildRefs: unresolved.slice(0, 40) } : {}),
+        note: "Channels, roles and other Discord ids are stripped; staff rebind them after applying on another server. Live player claims are never exported.",
       });
     }
     if (head && comparePackVersions(version, String(head.latestVersion || "0.0.0")) < 0 && a.version) {
       return errText(`Version ${version} is older than the library's ${head.latestVersion}.`);
     }
-    const saved = saveLibraryVersion(lib, pack, { draft: a.draft === true || a.draft === "true" });
+    const saved = saveLibraryVersion(lib, exported, { draft: a.draft === true || a.draft === "true" });
     await client.postJson("/v1/stagehand/config/guild-update", {
       guild_id: guildId,
       section: "packLibrary",
@@ -1053,8 +1166,14 @@ export async function packSystemsHandler(a: Obj, client: StagehandClient): Promi
       version,
       latestVersion: saved.head.latestVersion,
       draft: a.draft === true || a.draft === "true",
-      counts: { flows: flows.length, meters: (pack.meters as Obj[]).length, trackers: (pack.trackers as Obj[]).length },
+      counts: {
+        flows: flows.length,
+        meters: (pack.meters as Obj[]).length,
+        trackers: (pack.trackers as Obj[]).length,
+        claimsPools: Array.isArray(pack.claimsPools) ? (pack.claimsPools as Obj[]).length : 0,
+      },
       ...(warnings.length ? { warnings } : {}),
+      ...(unresolved.length ? { unresolvedGuildRefs: unresolved.slice(0, 40) } : {}),
       note: "Saved to this server's pack library (Advanced → Share your pack). Installed tabs get “Update available” and staff opt in.",
     });
   }

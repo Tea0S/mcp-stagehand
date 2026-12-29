@@ -239,6 +239,7 @@ export const FLOW_CARD_VARIABLES = [
   { token: "{card_action} / {card_choice}", from: "card_action", description: "Which action was used, and the picked select value" },
   { token: "{claim_id} / {card_owner}", from: "card_action", description: "The card's saved record and its owner" },
   { token: "{user}", from: "trigger", description: "Mention of the member who triggered the Flow" },
+  { token: "{guild_id} / {channel_id}", from: "run context", description: "This server and the channel of this run, so packs do not hard-code Discord ids" },
   { token: "{selected_muses}", from: "server_muse_pick / muse picks", description: "Picked muse display names" },
   { token: "{selected_muse_key}", from: "server_muse_pick", description: "First picked muse key (spotlight key / tracker subject)" },
   { token: "{selected_muse_keys}", from: "server_muse_pick", description: '"|"-joined keys of every picked muse' },

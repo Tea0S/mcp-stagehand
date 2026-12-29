@@ -9,6 +9,7 @@ import {
   owningSurface,
   previewPackPlan,
   saveLibraryVersion,
+  scanPackGuildRefs,
   stripPackSnowflakes,
   validateSettingDefs,
   type FlowRow,
@@ -210,6 +211,38 @@ describe("export and library", () => {
     assert.equal(stripped.surface.id, "hunger");
   });
 
+  it("exports Claims pool settings without live claims and rewrites guild ids in Discord URLs", () => {
+    const pack = buildPackFromSystem({
+      surface,
+      defs: DEFS,
+      flows: [],
+      meters: [],
+      trackers: [],
+      claimsPools: [
+        {
+          name: "spells",
+          claimCount: 4,
+          claims: [{ claimId: "c_1", value: "Astra" }],
+          settings: {
+            claimsPerSubject: "multiple",
+            fieldSchema: [{ key: "Progress", type: "text", internal: true }],
+          },
+        },
+      ],
+      packId: "guild-spells",
+      version: "1.0.0",
+    }) as Record<string, any>;
+    assert.equal(pack.claimsPools[0].claims, undefined);
+    assert.equal(pack.claimsPools[0].settings.fieldSchema[0].internal, true);
+    const stripped = stripPackSnowflakes({
+      ...pack,
+      flows: [{ id: "card", nodes: [{ config: { content: `https://discord.com/channels/${CHANNEL}/1/2` } }] }],
+    }) as Record<string, any>;
+    assert.equal(stripped.flows[0].nodes[0].config.content, "https://discord.com/channels/{guild_id}/1/2");
+    assert.ok(!scanPackGuildRefs(stripped).some((h) => h.value === CHANNEL));
+    assert.equal(scanPackGuildRefs({ note: `server ${CHANNEL}` }).length, 1);
+  });
+
   it("points post-rule tables on the exported tab at the new pack", () => {
     const tiers = { setting: "tiers", row_field: "hunger_rate", column: "texts_per_hunger" };
     const custom: SurfaceRow = { id: "custom:obsession-9f2c", label: "Obsession", widgets: [] };
@@ -288,5 +321,21 @@ describe("install / upgrade preview", () => {
     assert.equal(plan.meters[0].action, "add");
     assert.deepEqual(plan.retired, []);
     assert.deepEqual(plan.rescales, []);
+  });
+
+  it("lists Claims pools from pack seeds or .pool recipes and never plans to copy player claims", () => {
+    const plan = previewPackPlan({
+      pack: { ...pack, recipes: [...pack.recipes, "spells.pool"], claimsPools: [{ pool: "spells" }] },
+      surfaces: [],
+      installs: {},
+      flows: [],
+      meters: [],
+      trackers: [],
+      pools: [{ name: "spells", claimCount: 7, settings: { claimsPerSubject: "multiple" } }],
+    }) as Record<string, any>;
+    assert.equal(plan.claimsPools[0].name, "spells");
+    assert.equal(plan.claimsPools[0].action, "keep");
+    assert.equal(plan.claimsPools[0].claimCount, 7);
+    assert.match(String(plan.claimsPools[0].note), /ids stay/);
   });
 });

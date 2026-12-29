@@ -358,6 +358,7 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
       "Condition type is member_has_role (not has_role).",
       "Styled posts (hunger status, level-up, match results): stagehand_flows action=card → config.card on channel_message / forum_thread_create. Ask the user for banner/thumbnail images; muse pictures come from MultiMuse automatically. Refresh in place; do not post a replacement card.",
       "Do not add an api_call Flow just to read engine records — use native live endpoints.",
+      "Read saved Store values and cooldown timers with stagehand_flows action=flow_state (args.store / args.cooldown, up to 100 keys each). Fill Variables in the keys first. This never starts a Flow or a timer.",
     ],
   },
   claims: {
@@ -368,6 +369,7 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
       "stagehand_claims_purge",
       "stagehand_claims_post",
       "stagehand_claims_pool_settings",
+      "stagehand_claims card / migrate",
     ],
     required_ids: ["guild_id", "pool"],
     required_assets: [],
@@ -381,7 +383,9 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
     tips: [
       "Backfill with stagehand_claims_upsert (claims[] ≤25, ~2s between calls); assign does not overwrite.",
       "stagehand_list_claims shows settings + claimId + fields columns.",
-      "Claim fields live on the pool: stagehand_claims_pool_settings settings.fieldSchema [{key, label, type: text|radio_group|select|file, required}]. It replaces the whole list, so read it first and send every field back.",
+      "Claim fields live on the pool: stagehand_claims_pool_settings settings.fieldSchema [{key, label, type: text|radio_group|select|file, required, internal?}]. internal fields can be written by Flows and the API but stay off player claim forms. It replaces the whole list, so read it first and send every field back.",
+      "Claim cards: stagehand_claims action=card with pool + claim_id. Post creates or edits the bound message; restore only recreates a missing card; delete removes it. Prefer this over storing message URLs in Flow Store.",
+      "Legacy backfill: stagehand_claims action=migrate with a spec (pool, fields from store keys, optional card store keys and cooldown key moves). Preview first; apply=true writes. A saved 0 is kept, and retries skip already-done rows.",
       "Upload fields (type file) take accept [image|video|audio|pdf|text], max_files 1-10, max_mb, allow_remove. StageHand keeps its own copy; use {field_<key>} in card pictures.",
       "Text fields with multiline: true ask in a several-line box and keep up to 1000 characters with line breaks (descriptions, notes). Other text fields are one line, up to 200.",
       "post_claim_list field_filters e.g. Visibility=Public for directories.",

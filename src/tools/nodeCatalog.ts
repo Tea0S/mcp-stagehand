@@ -289,6 +289,17 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
   },
   {
     kind: "action",
+    type: "cooldown",
+    summary:
+      "Named server timer. Start checks and starts in one step so two requests cannot both get ready. Sets {cooldown_state} ready|active|cleared|error and remaining time.",
+    config_hints: {
+      key: "required, Variables ok, e.g. practice-{claim_id}",
+      seconds: "required, number or Variable such as {setting_practice_seconds}",
+      mode: "start | check | clear (default start)",
+    },
+  },
+  {
+    kind: "action",
     type: "wait_for_interaction",
     summary: "Pause for button click (persistent)",
     config_hints: {
@@ -486,6 +497,19 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
       value: "optional new value",
       fields: "optional {key: text}",
       clear_fields: "optional [key] to empty",
+    },
+  },
+  {
+    kind: "action",
+    type: "claim_card",
+    summary:
+      "Post, edit, restore, or delete the Discord card bound to a claim. The claim remembers channel and message. Sets {claim_card_state} created|edited|missing|failed|deleted",
+    config_hints: {
+      pool: "required",
+      claim_id: "required, e.g. {claim_id}",
+      op: "post | update | delete | restore (default post)",
+      channel_id: "optional once the claim already has a card; Variables ok, e.g. {setting_results_channel}",
+      card: "optional; blank uses the pool living card",
     },
   },
   {
