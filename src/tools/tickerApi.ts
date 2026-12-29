@@ -12,6 +12,7 @@ const Base = z.object({
   start_date: z.string().optional(),
   end_date: z.string().optional(),
   content: z.string().optional(),
+  items: z.array(z.string()).optional(),
   reason: z.string().optional(),
   replace: z.union([z.boolean(), z.string()]).optional(),
 });
@@ -106,7 +107,9 @@ export async function tickerOverrideCreateHandler(args: unknown, client: Stageha
     const a = Base.parse(args ?? {});
     const tid = requireTicker(a);
     if (typeof tid !== "string") return tid;
-    if (!a.start_date || !a.content) return errText("start_date and content are required.");
+    if (!a.start_date || (!a.content && !(a.items && a.items.length))) {
+      return errText("start_date and content or items are required.");
+    }
     const guild = client.resolveGuildId(a.guild_id);
     const data = await client.postJson(
       `/v1/stagehand/live/guilds/${encodeURIComponent(guild)}/tickers/${encodeURIComponent(tid)}/overrides`,
@@ -114,6 +117,7 @@ export async function tickerOverrideCreateHandler(args: unknown, client: Stageha
         start_date: a.start_date,
         end_date: a.end_date || a.start_date,
         content: a.content,
+        items: a.items,
         reason: a.reason,
         replace: flag(a.replace),
         actor_id: client.resolveActorId(a.actor_id),
@@ -141,6 +145,7 @@ export async function tickerOverrideUpdateHandler(args: unknown, client: Stageha
         start_date: a.start_date,
         end_date: a.end_date,
         content: a.content,
+        items: a.items,
         reason: a.reason,
         replace: a.replace == null ? undefined : flag(a.replace),
         actor_id: client.resolveActorId(a.actor_id),
