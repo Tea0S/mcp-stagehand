@@ -27,6 +27,30 @@ export async function claimsCardHandler(args: unknown, client: StagehandClient):
   }
 }
 
+export async function claimsMergeHandler(args: unknown, client: StagehandClient): Promise<ToolResult> {
+  try {
+    const top = asRecord(args);
+    const a = { ...top, ...asRecord(top.args) };
+    const guildId = client.resolveGuildId(typeof a.guild_id === "string" ? a.guild_id : null);
+    const pool = String(a.pool || "").trim();
+    const canonical = String(a.canonical_claim_id ?? a.canonicalClaimId ?? a.claim_id ?? a.claimId ?? "").trim();
+    const duplicates = a.duplicate_claim_ids ?? a.duplicateClaimIds ?? a.duplicates;
+    if (!pool || !canonical) return errText("pool and canonical_claim_id are required.");
+    const apply = a.apply === true || a.apply === "true";
+    return okJson(
+      await client.postJson(`/v1/stagehand/live/guilds/${guildId}/claims/merge`, {
+        pool,
+        canonical_claim_id: canonical,
+        duplicate_claim_ids: duplicates,
+        apply,
+      })
+    );
+  } catch (e) {
+    if (e instanceof StagehandApiError && e.status >= 400 && e.status !== 401 && e.status !== 403) return apiFailure(e);
+    return errText(e instanceof Error ? e.message : String(e));
+  }
+}
+
 export async function claimsMigrateHandler(args: unknown, client: StagehandClient): Promise<ToolResult> {
   try {
     const top = asRecord(args);

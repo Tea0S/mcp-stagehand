@@ -110,6 +110,7 @@ const CLAIM_ACTIONS: Record<string, string> = {
   pool_settings: "stagehand_claims_pool_settings",
   card: "stagehand_claims_card",
   migrate: "stagehand_claims_migrate",
+  merge: "stagehand_claims_merge",
 };
 
 const DICE_ACTIONS: Record<string, string> = {

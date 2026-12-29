@@ -355,13 +355,19 @@ async function paceClaimsUpsert(): Promise<void> {
 
 const ClaimsUpsertItemSchema = z.object({
   pool: z.string().min(1),
-  subject: z.string().min(1).describe("Muse id or id:<museId>"),
-  value: z.string().min(1),
+  subject: z.string().min(1).optional().describe("Muse id or id:<museId>"),
+  value: z.string().min(1).optional(),
   label: z.string().optional(),
   owner_id: z.union([z.string(), z.number()]).optional(),
   claim_id: z.string().optional().describe("Update this claim id (multi-claim pools)"),
+  claimId: z.string().optional(),
+  claimID: z.string().optional(),
   fields: z.record(z.string()).optional(),
 });
+
+function upsertClaimId(raw: { claim_id?: string; claimId?: string; claimID?: string }): string {
+  return String(raw.claim_id || raw.claimId || raw.claimID || "").trim();
+}
 
 const ClaimsUpsertSchema = z.object({
   guild_id: z.string().optional(),
@@ -372,6 +378,8 @@ const ClaimsUpsertSchema = z.object({
   label: z.string().optional(),
   owner_id: z.union([z.string(), z.number()]).optional(),
   claim_id: z.string().optional(),
+  claimId: z.string().optional(),
+  claimID: z.string().optional(),
   fields: z.record(z.string()).optional(),
   claims: z.array(ClaimsUpsertItemSchema).max(CLAIMS_UPSERT_BATCH_MAX).optional(),
   refresh_directories: z
@@ -393,21 +401,22 @@ export async function claimsUpsertHandler(
     const a = ClaimsUpsertSchema.parse(args ?? {});
     const guildId = client.resolveGuildId(a.guild_id);
     let claims = a.claims ? [...a.claims] : [];
-    if (!claims.length && a.pool && a.subject && a.value) {
+    const shorthandId = upsertClaimId(a);
+    if (!claims.length && a.pool && ((a.subject && a.value) || shorthandId)) {
       claims = [
         {
           pool: a.pool,
-          subject: a.subject,
-          value: a.value,
+          subject: a.subject || "",
+          value: a.value || "",
           label: a.label,
           owner_id: a.owner_id,
-          claim_id: a.claim_id,
+          claim_id: shorthandId,
           fields: a.fields,
         },
       ];
     }
     if (!claims.length) {
-      return errText("Provide claims[] (≤25) or pool+subject+value");
+      return errText("Provide claims[] (≤25), pool+subject+value, or pool+claim_id");
     }
     if (claims.length > CLAIMS_UPSERT_BATCH_MAX) {
       return errText(
@@ -420,11 +429,11 @@ export async function claimsUpsertHandler(
       {
         claims: claims.map((c) => ({
           pool: c.pool,
-          subject: c.subject,
-          value: c.value,
+          subject: c.subject || "",
+          value: c.value || "",
           label: c.label || "",
           ownerId: c.owner_id,
-          claimId: c.claim_id,
+          claimId: upsertClaimId(c),
           fields: c.fields || {},
         })),
         refreshDirectories: a.refresh_directories !== false,

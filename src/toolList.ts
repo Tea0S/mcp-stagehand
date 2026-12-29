@@ -747,7 +747,7 @@ const _rawToolList: Tool[] = [
   {
     name: "stagehand_claims_upsert",
     description:
-      "Create or update claims for backfill. Prefer claims[] batches of ≤25 (server rejects larger). Unlike assign, updates an existing single-pool claim in place. Enforces ~2s between upsert calls; directories refresh once per changed pool with a pause. States: new|updated|kept|taken|full|forbidden.",
+      "Create or update claims for backfill. Prefer claims[] batches of ≤25 (server rejects larger). Pass claim_id to update that exact multi-claim row; a missing claim_id fails and does not create a claim. Unlike assign, updates an existing single-pool claim in place. Enforces ~2s between upsert calls; directories refresh once per changed pool with a pause. States: new|updated|kept|taken|full|forbidden|missing_claim.",
     inputSchema: {
       type: "object",
       properties: {
@@ -764,9 +764,10 @@ const _rawToolList: Tool[] = [
               label: { type: "string" },
               owner_id: { type: "string" },
               claim_id: { type: "string" },
+              claimId: { type: "string" },
               fields: { type: "object" },
             },
-            required: ["pool", "subject", "value"],
+            required: ["pool"],
           },
         },
         pool: { type: "string", description: "Single-claim shorthand when claims[] omitted" },
@@ -775,6 +776,7 @@ const _rawToolList: Tool[] = [
         label: { type: "string" },
         owner_id: { type: "string" },
         claim_id: { type: "string" },
+        claimId: { type: "string" },
         fields: { type: "object" },
         refresh_directories: {
           type: "boolean",

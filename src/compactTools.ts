@@ -140,8 +140,8 @@ export const compactToolList: Tool[] = [
   ),
   tool(
     "stagehand_claims",
-    "Claims engine — persistent structured records. action: list|lookup|muse|assign|upsert|release|purge|post|pool_settings|card|migrate. Inspect pools and extend fieldSchema before inventing parallel Flow Store state. MCP writes pass muse_id once resolved; never ask players for UUIDs. Prefer bulk upsert for backfill. " +
-      "card (op post|update|delete|restore, pool, claim_id, optional channel_id and card) posts or redraws the Discord card bound to that claim and answers created|edited|missing|failed|deleted. migrate previews a Flow Store backfill unless apply=true; retries are safe and a saved 0 is kept. migrate spec.bindings [{claim_id, channel_id, message_id}] attaches an existing Discord message to that claim without posting or editing it. The claim and message must exist, and one message cannot bind to two claims.",
+    "Claims engine — persistent structured records. action: list|lookup|muse|assign|upsert|release|purge|post|pool_settings|card|migrate|merge. Inspect pools and extend fieldSchema before inventing parallel Flow Store state. MCP writes pass muse_id once resolved; never ask players for UUIDs. Prefer bulk upsert for backfill. " +
+      "upsert with claim_id updates that exact claim; a missing claim_id fails and does not create a row. card (op post|update|delete|restore, pool, claim_id, optional channel_id and card) posts or redraws the Discord card bound to that claim and answers created|edited|missing|failed|deleted. migrate previews a Flow Store backfill unless apply=true; retries are safe and a saved 0 is kept. migrate spec.bindings [{claim_id, channel_id, message_id}] attaches an existing Discord message to that claim without posting or editing it. The claim and message must exist, and one message cannot bind to two claims. merge previews combining duplicate_claim_ids into canonical_claim_id unless apply=true; the canonical id, owner, artwork, and card stay, and Discord messages are not posted or edited.",
     { ...guild, ...actor, action: { type: "string" }, pool: { type: "string" }, ...argsObj },
     ["action"]
   ),
