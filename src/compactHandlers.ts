@@ -182,6 +182,13 @@ const IFTTT_ACTIONS: Record<string, string> = {
 const UTILITY_ACTIONS: Record<string, string> = {
   honeypot: "stagehand_verification_post_honeypot",
   ticker_test: "stagehand_ticker_test_post",
+  ticker_status: "stagehand_ticker_status",
+  ticker_content: "stagehand_ticker_content",
+  ticker_preview: "stagehand_ticker_preview",
+  ticker_overrides_list: "stagehand_ticker_overrides_list",
+  ticker_override_create: "stagehand_ticker_override_create",
+  ticker_override_update: "stagehand_ticker_override_update",
+  ticker_override_clear: "stagehand_ticker_override_clear",
   scene_image_delete: "stagehand_scene_image_delete",
   emoji_stats: "stagehand_emoji_stats",
   emojis_delete: "stagehand_emojis_delete",

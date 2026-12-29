@@ -30,6 +30,7 @@ const TickerTestSchema = z.object({
   guild_id: z.string().optional(),
   actor_id: z.string().optional(),
   feed_id: z.string().optional(),
+  ticker_id: z.string().optional(),
 });
 
 export async function tickerTestPostHandler(
@@ -41,9 +42,12 @@ export async function tickerTestPostHandler(
     const data = await client.postJson("/v1/stagehand/ticker/test-post", {
       guild_id: client.resolveGuildId(a.guild_id),
       actor_id: client.resolveActorId(a.actor_id),
-      feed_id: a.feed_id || "main",
+      feed_id: a.ticker_id || a.feed_id || "main",
     });
-    return okJson(data);
+    return okJson({
+      ...((data as object) || {}),
+      note: "Publishes immediately. Does not advance list rotation.",
+    });
   } catch (e) {
     return errText(e instanceof Error ? e.message : String(e));
   }

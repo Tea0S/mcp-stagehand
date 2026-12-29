@@ -274,7 +274,7 @@ export const compactToolList: Tool[] = [
   ),
   tool(
     "stagehand_utility",
-    "Rare utilities. action: honeypot|ticker_test|scene_image_delete|emoji_stats|emojis_delete.",
+    "Rare utilities. action: honeypot|ticker_test|ticker_status|ticker_content|ticker_preview|ticker_overrides_list|ticker_override_create|ticker_override_update|ticker_override_clear|scene_image_delete|emoji_stats|emojis_delete. Ticker: always pass guild_id and ticker_id. Read-only: ticker_status, ticker_content, ticker_preview, ticker_overrides_list. Changes future content: ticker_override_create/update/clear. Publishes immediately: ticker_test. Prefer the native ticker engine over Flows, scheduled jobs, or Discord messages.",
     { ...guild, ...actor, action: { type: "string" }, ...argsObj },
     ["action"]
   ),

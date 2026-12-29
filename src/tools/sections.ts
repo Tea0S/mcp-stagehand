@@ -268,7 +268,11 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
     optional: ["banner", "webhook avatar", "channel"],
     ask_user_if_missing: ["Ticker channel", "Banner/avatar images if any"],
     discord_first_publish_notes: [],
-    tips: ["scene_image slots: ticker_banner, ticker_webhook_avatar."],
+    tips: [
+      "scene_image slots: ticker_banner, ticker_webhook_avatar.",
+      "Prefer the native ticker engine. Do not rebuild scheduled ticker posts with Flows or Discord messages.",
+      "API-managed tickers (pilot): stagehand_utility ticker_status / ticker_content / ticker_preview / ticker_overrides_*. Read-only: status, content, preview, overrides_list. Future content: override_create/update/clear. Publishes immediately: ticker_test.",
+    ],
   },
   challenges: {
     write_via: [

@@ -11,6 +11,15 @@ import {
   verificationPostHoneypotHandler,
 } from "./tools/extraActions.js";
 import {
+  tickerContentHandler,
+  tickerOverrideClearHandler,
+  tickerOverrideCreateHandler,
+  tickerOverrideUpdateHandler,
+  tickerOverridesListHandler,
+  tickerPreviewHandler,
+  tickerStatusHandler,
+} from "./tools/tickerApi.js";
+import {
   birthdayCreateHandler,
   birthdayDeleteHandler,
   birthdayPatchHandler,
@@ -253,6 +262,13 @@ export const toolHandlers: Record<string, Handler> = {
 
   stagehand_verification_post_honeypot: verificationPostHoneypotHandler,
   stagehand_ticker_test_post: tickerTestPostHandler,
+  stagehand_ticker_status: tickerStatusHandler,
+  stagehand_ticker_content: tickerContentHandler,
+  stagehand_ticker_preview: tickerPreviewHandler,
+  stagehand_ticker_overrides_list: tickerOverridesListHandler,
+  stagehand_ticker_override_create: tickerOverrideCreateHandler,
+  stagehand_ticker_override_update: tickerOverrideUpdateHandler,
+  stagehand_ticker_override_clear: tickerOverrideClearHandler,
   stagehand_dice_images_list: diceImagesListHandler,
   stagehand_dice_images_delete: diceImagesDeleteHandler,
   stagehand_scene_image_delete: sceneImageDeleteHandler,
