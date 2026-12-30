@@ -474,13 +474,13 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
     kind: "action",
     type: "assign_claim",
     summary:
-      "Save claim value in named pool (single keeps first; multiple adds when pool settings allow)",
+      "Save claim value in named pool (single keeps first; multiple adds when pool settings allow). Optional config.card Result Card.",
   },
   {
     kind: "action",
     type: "enter_claim",
     summary:
-      "Ask for text and save claim, with the pool's Claim fields (text, radio_group, select, file uploads) in the form. With claim_id it opens that record filled in and edits it in place",
+      "Ask for text and save claim, with the pool's Claim fields (text, radio_group, select, file uploads) in the form. With claim_id it opens that record filled in and edits it in place. Optional config.card Result Card.",
     config_hints: {
       claim_id: "optional: edit this record, e.g. {claim_id} from card_action",
       ask_fields: "optional field keys to ask for when editing (blank = all); one upload key = a replace-picture form",
@@ -554,7 +554,7 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
   {
     kind: "action",
     type: "generate_number",
-    summary: "Random / phone number into pool (respects uniqueness + cardinality)",
+    summary: "Random / phone number into pool (respects uniqueness + cardinality). Optional config.card Result Card.",
   },
   {
     kind: "action",

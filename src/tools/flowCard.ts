@@ -13,6 +13,9 @@ export const FLOW_CARD_NODE_TYPES = [
   "message_edit",
   "message_upsert_pinned",
   "card_attach",
+  "generate_number",
+  "enter_claim",
+  "assign_claim",
 ] as const;
 
 export const FLOW_CARD_MAX_BLOCKS = 20;
@@ -379,6 +382,29 @@ export const FLOW_CARD_STARTERS = {
     when: "Staff announcement / event post — replace the example URLs with real ones (ask the user for images).",
     card: ANNOUNCEMENT,
   },
+  phone_result: {
+    when: "Confirmation on generate_number / enter_claim after a muse pick. Put this on config.card; keep config.message as the fallback.",
+    card: {
+      blocks: [
+        { type: "heading", text: "PHONE NUMBER", level: 3 },
+        { type: "spotlight", key: "{selected_muse_key}", name: "{selected_muses}", text: "{phone}", size: "small" },
+        { type: "divider" },
+        { type: "text", text: "-# Updated character profile" },
+      ],
+    },
+  },
+  claim_result: {
+    when: "Confirmation on assign_claim / enter_claim. Household picks list every resident with their picture.",
+    card: {
+      blocks: [
+        { type: "heading", text: "SAVED", level: 3 },
+        { type: "muses", style: "thumbnails", size: "small", show_owners: false, auto_button: false },
+        { type: "text", text: "{claim_value}" },
+        { type: "divider" },
+        { type: "text", text: "-# Updated character profile" },
+      ],
+    },
+  },
 } as const;
 
 const TIPS = [
@@ -386,6 +412,7 @@ const TIPS = [
   "Actions: give a buttons / menu / select entry a flow_id whose Flow starts with card_action. To change the card, end that Flow with message_edit, message_id {card_message_id}, and the full card again (including its actions).",
   "card_attach adds actions to a card already posted without touching what it shows — use it to bring older cards up to date.",
   "Put the card on a channel_message or forum_thread_create node as config.card. Keep config.content as the short text fallback — the bot builds one automatically when it is blank.",
+  "Generate number, Enter a claim, and Assign claim can post the same card as the confirmation (config.card). config.card_kept is the card when they already have that claim. Keep config.message as the text fallback. Muse names link to the public MultiMuse profile when one exists.",
   "Every text value takes Flow Variables. Use the node catalog / earlier nodes to know which Variables exist — a Variable no earlier node sets stays blank.",
   "Read tracker values with a tracker_lookup node before the card (it sets {meter_<field>} and {meter_warning}).",
   "Muses are identified by key, never by name: spotlight.key and muses.keys take {selected_muse_key} / {party_<slot>_key}. Players only ever see display names.",
@@ -814,14 +841,19 @@ export function flowNodeCardWarnings(node: { id?: unknown; type?: unknown; confi
   }
   if (cfg.card === undefined || cfg.card === null || cfg.card === false) {
     if (type === "card_attach") out.push(`Node ${id}: card_attach needs config.card with at least one action.`);
-    return out;
+  } else {
+    const res = normalizeFlowCard(cfg.card);
+    if (type === "card_attach" && !actionIds((res.card?.blocks as Record<string, unknown>[]) ?? []).length) {
+      out.push(`Node ${id}: card_attach needs a buttons, menu, or select entry with a flow_id.`);
+    }
+    for (const e of res.errors) out.push(`Node ${id} card: ${e}`);
+    for (const w of res.warnings) out.push(`Node ${id} card: ${w}`);
   }
-  const res = normalizeFlowCard(cfg.card);
-  if (type === "card_attach" && !actionIds((res.card?.blocks as Record<string, unknown>[]) ?? []).length) {
-    out.push(`Node ${id}: card_attach needs a buttons, menu, or select entry with a flow_id.`);
+  if (cfg.card_kept !== undefined && cfg.card_kept !== null && cfg.card_kept !== false) {
+    const kept = normalizeFlowCard(cfg.card_kept);
+    for (const e of kept.errors) out.push(`Node ${id} kept card: ${e}`);
+    for (const w of kept.warnings) out.push(`Node ${id} kept card: ${w}`);
   }
-  for (const e of res.errors) out.push(`Node ${id} card: ${e}`);
-  for (const w of res.warnings) out.push(`Node ${id} card: ${w}`);
   return out;
 }
 
