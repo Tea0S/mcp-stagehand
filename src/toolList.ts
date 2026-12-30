@@ -234,7 +234,7 @@ const _rawToolList: Tool[] = [
   {
     name: "stagehand_index_upsert",
     description:
-      "Create/update a StageHand forum index. Needs real forum_id. Optional thumb via upload first. Set index_data.pin_thread (default true) to pin the index post to the top of the forum.",
+      "Create/update a StageHand forum index. Needs real forum_id. Optional thumb via upload first. Set index_data.pin_thread (default true) to pin the index post to the top of the forum. Optional index_data.container_layout turns on the browse card (group dropdown, pages, search).",
     inputSchema: {
       type: "object",
       properties: {

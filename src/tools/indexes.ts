@@ -22,6 +22,13 @@ const IndexDataSchema = z.object({
   priority_tag: z.string().optional(),
   /** Pin the index forum post to the top of its parent forum (default true). */
   pin_thread: z.boolean().optional(),
+  /** Optional Components V2 browse card instead of a long classic list. */
+  container_layout: z.boolean().optional(),
+  banner_url: z.string().optional(),
+  browse_filter: z.boolean().optional(),
+  browse_paginate: z.boolean().optional(),
+  browse_search: z.boolean().optional(),
+  browse_page_size: z.number().int().min(5).max(30).optional(),
 });
 
 const ListIndexesSchema = z.object({
