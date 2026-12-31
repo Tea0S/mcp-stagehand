@@ -1795,9 +1795,20 @@ const _rawToolList: Tool[] = [
     },
   },
   {
+    name: "stagehand_discord_list_webhooks",
+    description: "List incoming channel webhooks (publishing identities). Tokens are never returned.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...guildIdProp,
+        channel_id: { type: "string" },
+      },
+    },
+  },
+  {
     name: "stagehand_discord_create_webhook",
     description:
-      "Create a channel webhook. Token is returned once — prefer stagehand_discord_send for normal posts.",
+      "Create a channel webhook publishing identity. Returns id, name, and channel — never a token.",
     inputSchema: {
       type: "object",
       properties: {
@@ -1834,7 +1845,6 @@ const _rawToolList: Tool[] = [
       properties: {
         ...guildIdProp,
         webhook_id: { type: "string" },
-        webhook_token: { type: "string" },
         reason: { type: "string" },
       },
       required: ["webhook_id"],
@@ -1843,19 +1853,18 @@ const _rawToolList: Tool[] = [
   {
     name: "stagehand_discord_send_webhook_message",
     description:
-      "Send via webhook id+token from create. Prefer stagehand_discord_send for normal StageHand messages.",
+      "Send via a webhook id. StageHand resolves the token. Prefer Flow channel_message delivery=webhook for publishing identities.",
     inputSchema: {
       type: "object",
       properties: {
         ...guildIdProp,
         webhook_id: { type: "string" },
-        webhook_token: { type: "string" },
         content: { type: "string" },
         username: { type: "string" },
         avatar_url: { type: "string" },
         thread_id: { type: "string" },
       },
-      required: ["webhook_id", "webhook_token", "content"],
+      required: ["webhook_id", "content"],
     },
   },
 ];

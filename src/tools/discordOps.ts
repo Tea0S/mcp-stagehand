@@ -745,6 +745,20 @@ export async function discordGetMemberHandler(args: unknown, client: StagehandCl
   });
 }
 
+export async function discordListWebhooksHandler(args: unknown, client: StagehandClient) {
+  return wrap(async () => {
+    const a = z
+      .object({
+        guild_id: guildOpt,
+        channel_id: z.string().optional(),
+      })
+      .parse(args);
+    const query: Record<string, string> = { guild_id: gid(client, a.guild_id) };
+    if (a.channel_id) query.channel_id = a.channel_id;
+    return client.getJson("/v1/stagehand/discord/webhooks", query);
+  });
+}
+
 export async function discordCreateWebhookHandler(args: unknown, client: StagehandClient) {
   return wrap(async () => {
     const a = z
@@ -786,7 +800,6 @@ export async function discordDeleteWebhookHandler(args: unknown, client: Stageha
       .object({
         guild_id: guildOpt,
         webhook_id: z.string().min(1),
-        webhook_token: z.string().optional(),
         reason: z.string().optional(),
       })
       .parse(args);
@@ -794,7 +807,6 @@ export async function discordDeleteWebhookHandler(args: unknown, client: Stageha
       `/v1/stagehand/discord/webhooks/${encodeURIComponent(a.webhook_id)}`,
       { body: bodyGuild(client, {
         guild_id: a.guild_id,
-        webhook_token: a.webhook_token,
         reason: a.reason,
       }) }
     );
@@ -807,7 +819,6 @@ export async function discordSendWebhookMessageHandler(args: unknown, client: St
       .object({
         guild_id: guildOpt,
         webhook_id: z.string().min(1),
-        webhook_token: z.string().min(1),
         content: z.string().min(1),
         username: z.string().optional(),
         avatar_url: z.string().optional(),

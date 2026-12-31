@@ -460,7 +460,7 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
     required_ids: [
       "guild_id",
       "destination_forum_id",
-      "source channel_id (forum_messages / forum_threads) or recap_id (recap_posts)",
+      "source channel_id (forum_messages / forum_threads / channel_messages) or recap_id (recap_posts)",
     ],
     required_assets: [],
     optional: [
@@ -469,10 +469,11 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
       "title_template + header_template + legacy_title_templates",
       "sections + writer_instructions",
       "alert_channel_id",
+      "include_bot_ids / include_webhook_ids / include_author_ids / human_messages",
     ],
     ask_user_if_missing: [
       "Destination forum channel id",
-      "Source forum channel id(s)",
+      "Source forum or text channel id(s)",
       "Daily or weekly cadence, cutoff time, and IANA timezone",
       "Title/header templates, section headings, and writer instructions",
     ],
@@ -481,7 +482,8 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
     ],
     tips: [
       "Use stagehand_recaps action=status|collect|publish|retry|config|config_set.",
-      "Cite only thread ids from collect's sources_index; StageHand posts the opening header, bold titles, -# <#thread> subtext lines, and splits replies under 2,000 chars.",
+      "Cite thread ids or message permalinks from collect's sources_index; StageHand posts the opening header, bold titles, source subtext lines, and splits replies under 2,000 chars.",
+      "channel_messages collects an ordinary text channel. Filter by include_webhook_ids. Cite message permalinks, not forum thread ids.",
     ],
   },
 };

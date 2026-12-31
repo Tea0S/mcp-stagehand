@@ -9,7 +9,7 @@ export const ENGINE_MAP = {
     { id: "trackers", job: "Ongoing RP meters, clocks, and seasons" },
     {
       id: "recaps",
-      job: "Scheduled forum recaps — StageHand collects, paginates, publishes, verifies and dedupes; external writer drafts",
+      job: "Scheduled recaps — StageHand collects forum or text-channel messages, paginates, publishes, verifies and dedupes; external writer drafts",
     },
     { id: "calendar", job: "Shared in-fiction time substrate" },
     { id: "lore", job: "Panels — how lore/world is presented in Discord" },

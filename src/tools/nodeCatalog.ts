@@ -252,7 +252,11 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
     config_hints: {
       channel_id: "optional",
       content: "required unless card is set",
-      card: "optional Components V2 card — see stagehand_flows action=card",
+      delivery: "optional: bot (default) or webhook",
+      webhook_id: "required when delivery=webhook: webhook snowflake or {setting_publishing_webhook}; never a URL or token",
+      webhook_username: "optional display name override; Variables ok",
+      webhook_avatar_url: "optional avatar URL override; Variables ok",
+      card: "optional Components V2 card — see stagehand_flows action=card. Incoming webhooks cannot send interactive buttons/menus/selects",
     },
   },
   {

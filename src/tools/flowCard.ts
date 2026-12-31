@@ -839,6 +839,21 @@ export function flowNodeCardWarnings(node: { id?: unknown; type?: unknown; confi
   if (type === "channel_message" && cfg.message != null && cfg.content == null) {
     out.push(`Node ${id}: channel_message reads config.content (not message) — rename it.`);
   }
+  if (type === "channel_message" && String(cfg.delivery ?? "") === "webhook") {
+    const card = asRecord(cfg.card);
+    const blocks = Array.isArray(card?.blocks) ? card!.blocks : [];
+    const interactive = blocks.some((b) => {
+      const row = asRecord(b);
+      const kind = String(row?.type ?? "");
+      return kind === "buttons" || kind === "menu" || kind === "select" || (kind === "muses" && row?.auto_button);
+    });
+    if (interactive) {
+      out.push(`Node ${id}: webhook delivery cannot send interactive card actions — post as StageHand or remove the actions.`);
+    }
+    if (!String(cfg.webhook_id ?? "").trim()) {
+      out.push(`Node ${id}: webhook delivery needs webhook_id (a publishing identity or Variable).`);
+    }
+  }
   if (cfg.card === undefined || cfg.card === null || cfg.card === false) {
     if (type === "card_attach") out.push(`Node ${id}: card_attach needs config.card with at least one action.`);
   } else {

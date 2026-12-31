@@ -239,6 +239,7 @@ const DISCORD_OPS: Record<string, string> = {
   list_pinned_messages: "stagehand_discord_list_pinned_messages",
   list_members: "stagehand_discord_list_members",
   get_member: "stagehand_discord_get_member",
+  list_webhooks: "stagehand_discord_list_webhooks",
   create_webhook: "stagehand_discord_create_webhook",
   edit_webhook: "stagehand_discord_edit_webhook",
   delete_webhook: "stagehand_discord_delete_webhook",
