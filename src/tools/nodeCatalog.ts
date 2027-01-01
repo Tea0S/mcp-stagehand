@@ -433,7 +433,11 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
     kind: "action",
     type: "thread_muse_pick",
     summary:
-      "Native picker for muses that posted in this thread. Sets {selected_muses}, {selected_muse_key}, {muse_id}, {selected_muse_owners}. Do not parse the thread title or ask for a muse UUID.",
+      "Native picker for muses that posted in this thread. Sets {selected_muses}, {selected_muse_key}, {muse_id}, {selected_muse_owners}. Do not parse the thread title or ask for a muse UUID. store_as saves {party_<slot>_key}/_label/_owner. required false adds Skip.",
+    config_hints: {
+      store_as: "optional slot name for {party_<slot>_key}",
+      required: "false = Skip may leave this pick blank",
+    },
   },
   {
     kind: "action",
