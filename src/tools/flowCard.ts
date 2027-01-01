@@ -16,6 +16,7 @@ export const FLOW_CARD_NODE_TYPES = [
   "generate_number",
   "enter_claim",
   "assign_claim",
+  "post_claim_list",
 ] as const;
 
 export const FLOW_CARD_MAX_BLOCKS = 20;
@@ -251,6 +252,7 @@ export const FLOW_CARD_VARIABLES = [
   { token: "{meter_<field>}", from: "tracker_lookup / tracker events", description: "Tracker meter values, e.g. {meter_hunger}, {meter_level}, {meter_xp}" },
   { token: "{meter_label}", from: "tracker_lookup", description: "Subject label of the meter row" },
   { token: "{meter_warning}", from: "tracker_lookup", description: "Threshold warning text (blank when none) — pair with show_if filled" },
+  { token: "{claim_list}", from: "post_claim_list", description: "Directory text for this pool. Put it on a Post claim list card so living posts stay current." },
   { token: "{color}", from: "pick_color (store_as)", description: "Picked hex color — use as accent_color" },
   { token: "{<option>}", from: "custom_slash_command options", description: "Slash option values by option name" },
 ] as const;
@@ -390,6 +392,15 @@ export const FLOW_CARD_STARTERS = {
         { type: "spotlight", key: "{selected_muse_key}", name: "{selected_muses}", text: "{phone}", size: "small" },
         { type: "divider" },
         { type: "text", text: "-# Updated character profile" },
+      ],
+    },
+  },
+  claim_list: {
+    when: "Post claim list directory. Put {claim_list} on the card so living channel posts stay current; keep the text list as the fallback.",
+    card: {
+      blocks: [
+        { type: "heading", text: "Directory ({claim_count})", level: 2 },
+        { type: "text", text: "{claim_list}" },
       ],
     },
   },

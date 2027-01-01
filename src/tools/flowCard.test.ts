@@ -96,6 +96,8 @@ describe("flowNodeCardWarnings", () => {
     assert.ok(out.some((w) => /^Node post card: card has no usable blocks/.test(w)));
     const result = flowNodeCardWarnings({ id: "roll", type: "generate_number", config: { card: bad } });
     assert.ok(result.some((w) => /^Node roll card: card has no usable blocks/.test(w)));
+    const list = flowNodeCardWarnings({ id: "book", type: "post_claim_list", config: { card: bad } });
+    assert.ok(list.some((w) => /^Node book card: card has no usable blocks/.test(w)));
   });
 });
 
