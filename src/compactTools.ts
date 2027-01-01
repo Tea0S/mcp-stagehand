@@ -122,7 +122,7 @@ export const compactToolList: Tool[] = [
   ),
   tool(
     "stagehand_forms",
-    "Forms intake (native data collection). action: upsert|delete|post_panel|export|import. Prefer a form or Claims enter_claim over storing answers in Flow Store.",
+    "Forms intake (native data collection). action: upsert|delete|post_panel|export|import. Modal fields: short|paragraph|number|radio_group|checkbox_group|select|file|color. type=select is a dropdown with up to 25 options. Prefer a form or Claims enter_claim over storing answers in Flow Store.",
     { ...guild, ...actor, action: { type: "string" }, ...argsObj },
     ["action"]
   ),

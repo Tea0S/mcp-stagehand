@@ -377,7 +377,8 @@ const _rawToolList: Tool[] = [
     name: "stagehand_form_upsert",
     description:
       "Create/update a StageHand form workflow. Ask for fields, button labels, and button_channel_id. Then post panel. " +
-      "Modal step field types: short | paragraph | number | radio_group | checkbox_group | file | color. " +
+      "Modal step field types: short | paragraph | number | radio_group | checkbox_group | select | file | color. " +
+      "select = Discord String Select dropdown ({key, label, type:'select', placeholder?, description?, required?, min_values?, max_values?, default?, options:[{label, value, description?, emoji?, default?}]}), 1–25 options. Single-select answers are ordinary strings such as {neighborhood}; max_values > 1 stores a list like checkbox groups. Invalid dropdown config is rejected and is not rendered as a text box. " +
       "color = a color picker ({key, label, type:'color', required?, default?:'#RRGGBB'}); the answer is saved and exposed as '#RRGGBB' (older bots fall back to a hex text box). A modal step holds at most 5 fields. " +
       "destination.review_extras (true | {sections?: boolean, label?: string, expanded?: boolean}) with staff_thread_review: staff review message becomes a card — same Accept/Reject/Open ticket buttons, answers in collapsibles per output section. Omit = classic message.",
     inputSchema: {
