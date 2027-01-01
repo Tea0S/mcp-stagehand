@@ -392,7 +392,7 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
       "Update one multi-claim row with stagehand_claims action=upsert and claim_id. A missing claim_id fails instead of creating a second claim. Merge duplicates with action=merge, canonical_claim_id, and duplicate_claim_ids. Preview first; apply=true keeps the canonical id, owner, artwork, and card.",
       "Upload fields (type file) take accept [image|video|audio|pdf|text], max_files 1-10, max_mb, allow_remove. StageHand keeps its own copy; use {field_<key>} in card pictures.",
       "Text fields with multiline: true ask in a several-line box and keep up to 1000 characters with line breaks (descriptions, notes). Other text fields are one line, up to 200.",
-      "post_claim_list field_filters e.g. Visibility=Public for directories.",
+      "post_claim_list field_filters e.g. Visibility=Public for directories. Card claim_list blocks take their own field_filters.",
       "Purge/post are dry-run unless confirm=true.",
       "Defaults match legacy phone/address: one claim per muse, unique values.",
       "Claims hold structured world/character state. Inspect pools before inventing parallel one-off config.",

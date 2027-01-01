@@ -197,6 +197,27 @@ export const FLOW_CARD_BLOCKS = {
     keys: { label: "required", text: "required", expanded: "default false" },
     example: { type: "details", label: "How hunger works", text: "Each night without feeding adds 1. At 5 the Beast takes over." },
   },
+  claim_list: {
+    summary:
+      "A living slice of a Post claim list pool. Each block has its own field_filters, line_format, sort_by, empty_message, and show_count. Two blocks plus a divider make two lists on one card. Search and Prev/Next stay on the card.",
+    keys: {
+      heading: "optional title above this list",
+      field_filters: "[{key, value}] — this block only; node field_filters still apply to the plain list and {claim_list}",
+      line_format: "optional; {claim_value} shows the claim without repeating muse names. Blank uses the node line format",
+      sort_by: "muse or a claim field key. Blank uses the node sort",
+      empty_message: "shown when this filtered list is empty",
+      show_count: "default true — prints the filtered count under the heading",
+    },
+    example: {
+      type: "claim_list",
+      heading: "Public",
+      field_filters: [{ key: "Visibility", value: "Public" }],
+      line_format: "{claim_value}",
+      sort_by: "muse",
+      empty_message: "Nothing public yet.",
+      show_count: true,
+    },
+  },
   divider: {
     summary: "Line / gap between blocks.",
     keys: { spacing: `${SPACINGS.join(" | ")} (default small)`, visible: "default true — false = gap only" },
@@ -252,7 +273,7 @@ export const FLOW_CARD_VARIABLES = [
   { token: "{meter_<field>}", from: "tracker_lookup / tracker events", description: "Tracker meter values, e.g. {meter_hunger}, {meter_level}, {meter_xp}" },
   { token: "{meter_label}", from: "tracker_lookup", description: "Subject label of the meter row" },
   { token: "{meter_warning}", from: "tracker_lookup", description: "Threshold warning text (blank when none) — pair with show_if filled" },
-  { token: "{claim_list}", from: "post_claim_list", description: "Directory text for this pool. Put it on a Post claim list card so living posts stay current." },
+  { token: "{claim_list}", from: "post_claim_list", description: "Directory text for this pool. Put it on a Post claim list card so living posts stay current. Prefer claim_list blocks when each slice needs its own filters." },
   { token: "{color}", from: "pick_color (store_as)", description: "Picked hex color — use as accent_color" },
   { token: "{<option>}", from: "custom_slash_command options", description: "Slash option values by option name" },
 ] as const;
@@ -396,11 +417,29 @@ export const FLOW_CARD_STARTERS = {
     },
   },
   claim_list: {
-    when: "Post claim list directory. Put {claim_list} on the card so living channel posts stay current; keep the text list as the fallback.",
+    when: "Post claim list directory. Use claim_list blocks for filtered slices that stay current on living posts; {claim_list} still works for one unfiltered page. Keep the text list as the fallback.",
     card: {
       blocks: [
-        { type: "heading", text: "Directory ({claim_count})", level: 2 },
-        { type: "text", text: "{claim_list}" },
+        { type: "heading", text: "Directory", level: 2 },
+        {
+          type: "claim_list",
+          heading: "Public",
+          field_filters: [{ key: "Visibility", value: "Public" }],
+          line_format: "{claim_value}",
+          sort_by: "muse",
+          empty_message: "Nothing public yet.",
+          show_count: true,
+        },
+        { type: "divider" },
+        {
+          type: "claim_list",
+          heading: "Private",
+          field_filters: [{ key: "Visibility", value: "Private" }],
+          line_format: "{claim_value}",
+          sort_by: "muse",
+          empty_message: "Nothing private yet.",
+          show_count: true,
+        },
       ],
     },
   },
@@ -766,6 +805,20 @@ function normalizeBody(
       if (!label || !text) return drop("needs both label and text");
       if (String(raw.label ?? "").trim().length > 100) warnings.push(`${where}: label cut to 100 characters`);
       return { type: kind, label, text, expanded: truthy(raw.expanded) };
+    }
+    case "claim_list": {
+      const field_filters = items(raw.field_filters ?? raw.fieldFilters, 16, `${where}.field_filters`, warnings)
+        .map((it) => ({ key: s(it.key ?? it.field, 32), value: s(it.value, 1000) }))
+        .filter((it) => it.key);
+      return {
+        type: kind,
+        heading: s(raw.heading, MAX_HEADING),
+        field_filters,
+        line_format: s(raw.line_format ?? raw.lineFormat ?? raw.directory_line_format, 200),
+        sort_by: s(raw.sort_by ?? raw.sortBy ?? raw.directory_sort_by, 40),
+        empty_message: s(raw.empty_message ?? raw.emptyMessage, 500),
+        show_count: truthy(raw.show_count ?? raw.showCount, true),
+      };
     }
     case "divider":
       return {

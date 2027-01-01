@@ -580,7 +580,7 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
   {
     kind: "action",
     type: "post_claim_list",
-    summary: "Post pool claims as one paged directory with Search. directory_line_format such as {claim_value}. Optional field_filters Key=Value. Optional config.card Result Card.",
+    summary: "Post pool claims as one paged directory with Search. directory_line_format such as {claim_value}. Optional field_filters Key=Value. Optional config.card Result Card; claim_list blocks filter and format their own slice.",
   },
   {
     kind: "action",
