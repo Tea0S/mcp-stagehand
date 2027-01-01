@@ -100,6 +100,7 @@ export const SETUP_REQUIREMENTS: Record<SetupFeature, Omit<SetupRequirements, "f
       "Resolve channel ids with stagehand_list_channels.",
       "Forms are the native intake path. Do not rebuild form answers as Flow Store keys.",
       "Modal field types: short | paragraph | number | radio_group | checkbox_group | select | file | color. type=select is a dropdown (1–25 options) with optional min_values, max_values, default, and option description/emoji. Single-select answers are strings; multi-select answers follow checkbox group lists.",
+      "Staff review reasons: destination.accept_reason and destination.reject_reason are required | optional | disabled (default required). Disabled skips the reason modal.",
     ],
   },
   dice: {

@@ -367,6 +367,7 @@ const CATALOG_TIPS = [
   "Branching on slash choices: value_equals with left like {house} and right the choice value; fan out then merge to shared actions.",
   "Condition type is member_has_role (not has_role).",
   "Custom cards: channel_message / forum_thread_create take config.card (Components V2) — meters, stat fields, muse spotlight with picture, link buttons, buttons / menus / selects that start a card_action Flow, collapsible details, show_if conditions. generate_number / enter_claim / assign_claim take the same config.card as the confirmation, plus optional config.card_kept. message_edit redraws a card in place. Call stagehand_flows action=card for the block reference and starters (hunger_status, level_up, phone_result, …).",
+  "Create thread (thread_create) opens a text-channel thread. After channel_message, leave channel_id and message_id blank to attach it to {posted_message_id} / {posted_channel_id}, including webhook posts. Use Create forum thread only for forum channels. Later steps target {created_thread_id}.",
 ] as const;
 
 const CATALOG_SHAPE_REMINDER = {

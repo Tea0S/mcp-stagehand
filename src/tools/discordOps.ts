@@ -351,6 +351,28 @@ export async function discordGetForumChannelsHandler(args: unknown, client: Stag
   });
 }
 
+export async function discordCreateThreadHandler(args: unknown, client: StagehandClient) {
+  return wrap(async () => {
+    const a = z
+      .object({
+        guild_id: guildOpt,
+        channel_id: z.string().min(1),
+        name: z.string().min(1).optional(),
+        thread_name: z.string().min(1).optional(),
+        message_id: z.string().min(1).optional(),
+        thread_type: z.enum(["public", "private"]).optional(),
+        auto_archive_duration: autoArchiveDuration,
+        slowmode_seconds: z.number().int().min(0).max(21600).optional(),
+        invitable: z.boolean().optional(),
+      })
+      .parse(args);
+    if (!a.name && !a.thread_name) {
+      throw new Error("name or thread_name required");
+    }
+    return client.postJson("/v1/stagehand/discord/threads", bodyGuild(client, a));
+  });
+}
+
 export async function discordCreateForumPostHandler(args: unknown, client: StagehandClient) {
   return wrap(async () => {
     const a = z

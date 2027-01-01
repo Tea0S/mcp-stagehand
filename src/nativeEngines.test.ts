@@ -56,6 +56,7 @@ describe("native engines first", () => {
     assert.ok(FLOW_NODE_CATALOG.some((n) => n.type === "tracker_lookup"));
     assert.ok(FLOW_NODE_CATALOG.some((n) => n.type === "tracker_adjust"));
     assert.ok(FLOW_NODE_CATALOG.some((n) => n.type === "api_call"));
+    assert.ok(FLOW_NODE_CATALOG.some((n) => n.type === "thread_create"));
     const trackerTips = SETUP_REQUIREMENTS.trackers.tips.join(" ");
     assert.match(trackerTips, /stagehand_catalog|meter_subjects|muse_id/);
     assert.doesNotMatch(

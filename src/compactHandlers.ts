@@ -218,6 +218,7 @@ const DISCORD_OPS: Record<string, string> = {
   assign_role: "stagehand_discord_assign_role",
   remove_role: "stagehand_discord_remove_role",
   get_forum_channels: "stagehand_discord_get_forum_channels",
+  create_thread: "stagehand_discord_create_thread",
   create_forum_post: "stagehand_discord_create_forum_post",
   get_forum_post: "stagehand_discord_get_forum_post",
   list_forum_threads: "stagehand_discord_list_forum_threads",

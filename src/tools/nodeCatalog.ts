@@ -257,6 +257,8 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
       webhook_username: "optional display name override; Variables ok",
       webhook_avatar_url: "optional avatar URL override; Variables ok",
       card: "optional Components V2 card — see stagehand_flows action=card. Incoming webhooks cannot send interactive buttons/menus/selects",
+      posted_outputs:
+        "after a successful post: {posted_message_id}, {posted_channel_id}, {posted_message_link}, {posted_delivery}, {posted_webhook_id}",
     },
   },
   {
@@ -384,6 +386,23 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
   { kind: "action", type: "ticket_open", summary: "Open Tickets ticket" },
   {
     kind: "action",
+    type: "thread_create",
+    summary: "Create a text-channel thread from a message or as a standalone public/private thread",
+    config_hints: {
+      mode: "from_message (default) or standalone",
+      channel_id: "optional parent text channel; blank uses {posted_channel_id} or the trigger channel",
+      message_id: "from_message: id, message link, or Variable; blank uses {posted_message_id}. Works for bot and webhook posts",
+      thread_name: "required; Variables ok",
+      thread_type: "standalone only: public (default) or private",
+      auto_archive_duration: "optional 60, 1440, 4320, 10080; blank uses the channel default",
+      slowmode_seconds: "optional 0-21600",
+      invitable: "private standalone only; default true",
+      outputs:
+        "{created_thread_id}, {created_thread_name}, {created_thread_link}, {created_thread_state} (created|existing|failed), {created_thread_error}. Does not replace the trigger thread.",
+    },
+  },
+  {
+    kind: "action",
     type: "forum_thread_create",
     summary: "Create forum thread",
     config_hints: {
@@ -420,10 +439,14 @@ export const FLOW_NODE_CATALOG: CatalogNode[] = [
     kind: "action",
     type: "server_muse_pick",
     summary:
-      "Native picker for public server muses. Sets {selected_muses}, {selected_muse_key}, {muse_id}, {selected_muse_owners}. Identity is the muse key, not the display name. trigger_muses_only limits to the clicker's muses; owner comes from MultiMuse, not from {user} as a substitute.",
+      "Native picker for public server muses. Sets {selected_muses}, {selected_muse_key}, {muse_id}, {selected_muse_owners}. Identity is the muse key, not the display name. trigger_muses_only limits to the clicker's muses; owner comes from MultiMuse, not from {user} as a substitute. Back-to-back picks for the same person share one Step box with a single Continue. store_as saves {party_<slot>_key}/_label/_owner so a second pick does not overwrite the first. required false lets Continue skip this pick. {household:slot,slot} is one muse key or a shared household id.",
     config_hints: {
       tag_filter: "optional MultiMuse muse tags",
       trigger_muses_only: "true = only the triggering member's muses",
+      store_as: "optional slot name for {party_<slot>_key}",
+      required: "false = Continue may leave this pick blank",
+      multi: "false = one muse",
+      max_select: "optional exact count",
     },
   },
   {

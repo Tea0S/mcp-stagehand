@@ -380,7 +380,8 @@ const _rawToolList: Tool[] = [
       "Modal step field types: short | paragraph | number | radio_group | checkbox_group | select | file | color. " +
       "select = Discord String Select dropdown ({key, label, type:'select', placeholder?, description?, required?, min_values?, max_values?, default?, options:[{label, value, description?, emoji?, default?}]}), 1–25 options. Single-select answers are ordinary strings such as {neighborhood}; max_values > 1 stores a list like checkbox groups. Invalid dropdown config is rejected and is not rendered as a text box. " +
       "color = a color picker ({key, label, type:'color', required?, default?:'#RRGGBB'}); the answer is saved and exposed as '#RRGGBB' (older bots fall back to a hex text box). A modal step holds at most 5 fields. " +
-      "destination.review_extras (true | {sections?: boolean, label?: string, expanded?: boolean}) with staff_thread_review: staff review message becomes a card — same Accept/Reject/Open ticket buttons, answers in collapsibles per output section. Omit = classic message.",
+      "destination.review_extras (true | {sections?: boolean, label?: string, expanded?: boolean}) with staff_thread_review: staff review message becomes a card — same Accept/Reject/Open ticket buttons, answers in collapsibles per output section. Omit = classic message. " +
+      "destination.accept_reason and destination.reject_reason: required | optional | disabled (default required). Disabled skips the reason modal; optional allows an empty reason. Applies to thread Accept/Reject and form review ticket Approve/Reject.",
     inputSchema: {
       type: "object",
       properties: { ...guildIdProp, ...actorIdProp, form: { type: "object" } },
@@ -1486,6 +1487,33 @@ const _rawToolList: Tool[] = [
     name: "stagehand_discord_get_forum_channels",
     description: "List forum channels in a guild.",
     inputSchema: { type: "object", properties: { ...guildIdProp } },
+  },
+  {
+    name: "stagehand_discord_create_thread",
+    description:
+      "Create a thread in a text or announcement channel. Pass message_id to attach it to an existing bot or webhook message (idempotent: returns the existing thread). Omit message_id for a standalone public or private thread. Not for forum posts.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...guildIdProp,
+        channel_id: { type: "string", description: "Parent text or announcement channel id." },
+        name: { type: "string", description: "Thread name, 1-100 characters." },
+        thread_name: { type: "string", description: "Alias for name." },
+        message_id: {
+          type: "string",
+          description: "Optional source message id. When set, the thread is attached to that message.",
+        },
+        thread_type: { type: "string", enum: ["public", "private"], description: "Standalone only. Default public." },
+        auto_archive_duration: {
+          type: "number",
+          description: "Hide after inactivity, in minutes: 60 (1h), 1440 (1d), 4320 (3d), or 10080 (7d).",
+          enum: [60, 1440, 4320, 10080],
+        },
+        slowmode_seconds: { type: "number", description: "Optional 0-21600." },
+        invitable: { type: "boolean", description: "Private standalone only. Default true." },
+      },
+      required: ["channel_id"],
+    },
   },
   {
     name: "stagehand_discord_create_forum_post",
